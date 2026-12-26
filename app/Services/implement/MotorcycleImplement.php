@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 class MotorcycleImplement implements MotorcycleService
 {
-    public function paginate(array $filters = []): LengthAwarePaginator
+    public function paginate(array $filters = [], int $perPage = 20): LengthAwarePaginator
     {
         return Motorcycle::with(['motorcycleModel.brand', 'motorcycleVariant', 'motorcycleColor', 'location.branch', 'images'])
             ->when($filters['brand'] ?? null, fn ($query, $brand) => $query->whereHas('motorcycleModel.brand', fn ($brandQuery) => $brandQuery->whereKey($brand)))
@@ -23,7 +23,7 @@ class MotorcycleImplement implements MotorcycleService
             ->when($filters['branch'] ?? null, fn ($query, $branch) => $query->whereHas('location', fn ($locationQuery) => $locationQuery->where('branch_id', $branch)))
             ->when($filters['location'] ?? null, fn ($query, $location) => $query->where('current_location_id', $location))
             ->latest()
-            ->paginate(20)
+            ->paginate($perPage)
             ->withQueryString();
     }
 

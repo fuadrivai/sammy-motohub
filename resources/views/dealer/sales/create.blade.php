@@ -14,7 +14,7 @@
         </div>
     @endif
 
-    <form class="mt-6 grid max-w-5xl gap-5 rounded-xl bg-white p-6 shadow-sm md:grid-cols-2" method="POST" action="{{ route('sales.store') }}">
+    <form class="mt-6 grid min-h-[calc(100vh-11rem)] w-full content-start gap-5 rounded-xl bg-white p-4 shadow-sm sm:min-h-[calc(100vh-13rem)] sm:p-8 md:grid-cols-2 2xl:grid-cols-3" method="POST" action="{{ route('sales.store') }}">
         @csrf
         <input type="hidden" id="selected-motorcycle-id" name="motorcycle_id" value="{{ old('motorcycle_id') }}">
 
@@ -37,10 +37,10 @@
         <label class="text-sm font-semibold">Cabang
             <select class="mt-2 h-11 w-full rounded border px-3" name="branch_id" required>
                 <option value="">Pilih cabang</option>
-                @foreach($branches as $branch)<option value="{{ $branch->id }}" @selected(old('branch_id', $lead?->branch_id ?? (auth()->user()->role === 'sales' ? auth()->user()->branch_id : null)) == $branch->id)>{{ $branch->name }}</option>@endforeach
+                @foreach($branches as $branch)<option value="{{ $branch->id }}" @selected(old('branch_id', $lead?->branch_id ?? (auth()->user()->hasGlobalRoleScope() ? null : auth()->user()->branch_id)) == $branch->id)>{{ $branch->name }}</option>@endforeach
             </select>
         </label>
-        @if (auth()->user()->role === 'admin')
+        @if (auth()->user()->isSalesManager())
             <label class="text-sm font-semibold">Sales penanggung jawab
                 <select class="mt-2 h-11 w-full rounded border px-3" name="sales_person_id" required>
                     <option value="">Pilih sales</option>
@@ -68,7 +68,7 @@
             </select>
         </label>
 
-        <div class="md:col-span-2">
+        <div class="md:col-span-2 2xl:col-span-3">
             <p class="text-sm font-semibold">Unit <span class="text-red-500">*</span></p>
             <button type="button" data-open-modal="unit-modal" class="mt-2 flex h-14 w-full items-center justify-between rounded-lg border-2 border-dashed border-slate-300 px-4 text-left hover:border-orange-400">
                 <span id="selected-unit-label" class="text-sm text-slate-400">Pilih unit tersedia</span>
@@ -107,7 +107,7 @@
         <label class="text-sm font-semibold">Catatan
             <textarea class="mt-2 w-full rounded border p-3" name="notes">{{ old('notes') }}</textarea>
         </label>
-        <div class="md:col-span-2 flex gap-3">
+        <div class="flex items-start gap-3 md:col-span-2 2xl:col-span-3">
             <button class="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">Buat & Reservasi Unit</button>
             <a class="rounded-lg border px-4 py-2.5 text-sm font-semibold" href="{{ route('sales.index') }}">Batal</a>
         </div>

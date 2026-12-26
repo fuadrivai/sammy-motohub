@@ -1,5 +1,5 @@
 @php($motorcycle = $motorcycle ?? new \App\Models\Motorcycle())
-<form class="mt-6 w-full rounded bg-white p-4 shadow sm:p-8" method="POST" enctype="multipart/form-data" action="{{ $motorcycle->exists ? route('motorcycles.update', $motorcycle) : route('motorcycles.store') }}">
+<form class="mt-6 min-h-[calc(100vh-11rem)] w-full rounded bg-white p-4 shadow sm:min-h-[calc(100vh-13rem)] sm:p-8" method="POST" enctype="multipart/form-data" action="{{ $motorcycle->exists ? route('motorcycles.update', $motorcycle) : route('motorcycles.store') }}">
     @csrf
     @if ($motorcycle->exists) @method('PUT') @endif
     @if ($errors->any())

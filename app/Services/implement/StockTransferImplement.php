@@ -12,9 +12,12 @@ use InvalidArgumentException;
 
 class StockTransferImplement implements StockTransferService
 {
-    public function paginate(): LengthAwarePaginator
+    public function paginate(?int $branchId = null): LengthAwarePaginator
     {
         return StockTransfer::with(['fromLocation.branch', 'toLocation.branch', 'items.motorcycle'])
+            ->when($branchId !== null, fn ($query) => $query
+                ->whereHas('fromLocation', fn ($locationQuery) => $locationQuery->where('branch_id', $branchId))
+                ->whereHas('toLocation', fn ($locationQuery) => $locationQuery->where('branch_id', $branchId)))
             ->latest()
             ->paginate(20);
     }

@@ -17,7 +17,7 @@
         </div>
     @endif
 
-    <form class="mt-6 grid max-w-4xl gap-5 rounded-xl bg-white p-6 shadow-sm md:grid-cols-2" method="POST" action="{{ route('sales-leads.store') }}">
+    <form class="mt-6 grid min-h-[calc(100vh-11rem)] w-full content-start gap-5 rounded-xl bg-white p-4 shadow-sm sm:min-h-[calc(100vh-13rem)] sm:p-8 md:grid-cols-2 2xl:grid-cols-3" method="POST" action="{{ route('sales-leads.store') }}">
         @csrf
         <label class="text-sm font-semibold">Nama customer
             <input class="mt-1 h-11 w-full rounded-lg border px-3 font-normal" name="name" value="{{ old('name') }}" required>
@@ -38,7 +38,7 @@
             </select>
         </label>
         <label class="text-sm font-semibold">Cabang
-            @if (auth()->user()->role === 'admin')
+            @if (auth()->user()->hasGlobalRoleScope())
                 <select class="mt-1 h-11 w-full rounded-lg border px-3 font-normal" name="branch_id" required>
                     <option value="">Pilih cabang</option>
                     @foreach ($branches as $branch)
@@ -50,7 +50,7 @@
                 <span class="mt-1 block rounded-lg border bg-slate-50 px-3 py-2.5 font-normal">{{ $branches->first()?->name ?? 'Cabang belum ditentukan' }}</span>
             @endif
         </label>
-        @if (auth()->user()->role === 'admin')
+        @if (auth()->user()->isSalesManager())
             <label class="text-sm font-semibold">Sales penanggung jawab
                 <select class="mt-1 h-11 w-full rounded-lg border px-3 font-normal" name="sales_person_id" required>
                     <option value="">Pilih sales</option>
@@ -67,13 +67,13 @@
         <label class="text-sm font-semibold">Jadwal follow-up berikutnya
             <input class="mt-1 h-11 w-full rounded-lg border px-3 font-normal" type="datetime-local" name="next_follow_up_at" value="{{ old('next_follow_up_at') }}">
         </label>
-        <label class="text-sm font-semibold md:col-span-2">Alamat
+        <label class="text-sm font-semibold md:col-span-2 2xl:col-span-3">Alamat
             <textarea class="mt-1 min-h-20 w-full rounded-lg border p-3 font-normal" name="address">{{ old('address') }}</textarea>
         </label>
-        <label class="text-sm font-semibold md:col-span-2">Catatan awal
+        <label class="text-sm font-semibold md:col-span-2 2xl:col-span-3">Catatan awal
             <textarea class="mt-1 min-h-20 w-full rounded-lg border p-3 font-normal" name="notes">{{ old('notes') }}</textarea>
         </label>
-        <div class="flex gap-3 md:col-span-2">
+        <div class="flex items-start gap-3 md:col-span-2 2xl:col-span-3">
             <button class="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">Simpan Lead</button>
             <a href="{{ route('sales-leads.index') }}" class="rounded-lg border px-4 py-2.5 text-sm font-semibold">Batal</a>
         </div>

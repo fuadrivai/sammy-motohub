@@ -11,7 +11,9 @@
             <p class="text-sm text-slate-500">Prospek, pemilik, dan tindak lanjut</p>
             <h1 class="mt-1 text-2xl font-bold">Leads Sales</h1>
         </div>
-        <a href="{{ route('sales-leads.create') }}" class="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">+ Lead Baru</a>
+        @if (auth()->user()->hasPermission('sales.leads.manage'))
+            <a href="{{ route('sales-leads.create') }}" class="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">+ Lead Baru</a>
+        @endif
     </div>
 
     <form class="mt-6 grid gap-3 rounded-xl bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4" method="GET">
@@ -22,7 +24,7 @@
                 <option value="{{ $status }}" @selected(request('status') === $status)>{{ str_replace('_', ' ', ucfirst($status)) }}</option>
             @endforeach
         </select>
-        @if (auth()->user()->role === 'admin')
+        @if (auth()->user()->hasGlobalRoleScope())
             <select class="h-10 rounded-lg border px-3 text-sm" name="branch_id">
                 <option value="">Semua cabang</option>
                 @foreach ($branches as $branch)

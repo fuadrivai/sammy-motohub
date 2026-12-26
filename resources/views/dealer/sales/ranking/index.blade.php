@@ -11,7 +11,9 @@
             <p class="text-sm text-slate-500">Unit dihitung saat serah-terima selesai</p>
             <h1 class="mt-1 text-2xl font-bold">Peringkat Penjualan Sales</h1>
         </div>
-        <a href="{{ route('sales-team.index') }}" class="rounded-lg border px-4 py-2.5 text-sm font-semibold">Kelola Tim Sales</a>
+        @if (auth()->user()->hasPermission('sales.team.view'))
+            <a href="{{ route('sales-team.index') }}" class="rounded-lg border px-4 py-2.5 text-sm font-semibold">Kelola Tim Sales</a>
+        @endif
     </div>
 
     <form class="mt-6 grid gap-3 rounded-xl bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4" method="GET">

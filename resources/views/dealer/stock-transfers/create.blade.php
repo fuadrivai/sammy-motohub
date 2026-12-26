@@ -11,7 +11,7 @@
         </div>
     @endif
 
-    <form class="mt-6 max-w-5xl rounded-xl bg-white p-6 shadow-sm" method="POST" action="{{ route('stock-transfers.store') }}">
+    <form class="mt-6 min-h-[calc(100vh-11rem)] w-full rounded-xl bg-white p-4 shadow-sm sm:min-h-[calc(100vh-13rem)] sm:p-8" method="POST" action="{{ route('stock-transfers.store') }}">
         @csrf
         <div class="grid gap-5 md:grid-cols-2">
             <label class="text-sm font-semibold">Lokasi Asal

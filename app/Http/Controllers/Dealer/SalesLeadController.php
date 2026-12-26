@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dealer;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\Role;
 use App\Models\SalesLead;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,9 +29,10 @@ class SalesLeadController extends Controller
         ]);
 
         $leads = SalesLead::with(['customer', 'branch', 'salesPerson'])
-            ->when($request->user()->role === 'sales', fn (Builder $query) => $query->where('sales_person_id', $request->user()->id))
+            ->when($request->user()->isSales(), fn (Builder $query) => $query->where('sales_person_id', $request->user()->id))
+            ->when($request->user()->isBranchAdmin(), fn (Builder $query) => $query->where('branch_id', $request->user()->branch_id))
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
-            ->when($request->user()->role === 'admin' && ($filters['branch_id'] ?? null), fn (Builder $query) => $query->where('branch_id', $filters['branch_id']))
+            ->when($request->user()->hasGlobalRoleScope() && ($filters['branch_id'] ?? null), fn (Builder $query) => $query->where('branch_id', $filters['branch_id']))
             ->when($filters['search'] ?? null, function (Builder $query, string $search): void {
                 $query->whereHas('customer', function (Builder $customerQuery) use ($search): void {
                     $customerQuery->where('name', 'like', '%'.$search.'%')
@@ -45,21 +47,27 @@ class SalesLeadController extends Controller
         return view('dealer.sales.leads.index', [
             'leads' => $leads,
             'statuses' => self::STATUSES,
-            'branches' => $request->user()->role === 'admin'
+            'branches' => $request->user()->hasGlobalRoleScope()
                 ? Branch::orderBy('name')->get()
-                : collect(),
+                : ($request->user()->isBranchAdmin()
+                    ? Branch::whereKey($request->user()->branch_id)->get()
+                    : collect()),
         ]);
     }
 
     public function create(Request $request): View
     {
         $user = $request->user();
-        $salesPeople = $user->role === 'admin'
-            ? User::where('role', 'sales')->where('is_active', true)->orderBy('name')->get()
+        $salesPeople = $user->isSalesManager()
+            ? User::whereHas('roleDefinition', fn (Builder $query) => $query->where('scope', Role::SCOPE_OWN))
+                ->where('is_active', true)
+                ->when($user->isBranchAdmin(), fn (Builder $query) => $query->where('branch_id', $user->branch_id))
+                ->orderBy('name')
+                ->get()
             : collect([$user]);
 
         return view('dealer.sales.leads.create', [
-            'branches' => $user->role === 'admin'
+            'branches' => $user->hasGlobalRoleScope()
                 ? Branch::where('is_active', true)->orderBy('name')->get()
                 : Branch::whereKey($user->branch_id)->where('is_active', true)->get(),
             'salesPeople' => $salesPeople,
@@ -69,7 +77,19 @@ class SalesLeadController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $branchId = $user->role === 'sales' ? $user->branch_id : $request->input('branch_id');
+        if (
+            ($user->isSales() || $user->isBranchAdmin())
+            && $request->filled('branch_id')
+            && (int) $request->input('branch_id') !== (int) $user->branch_id
+        ) {
+            throw ValidationException::withMessages([
+                'branch_id' => 'Pengguna hanya dapat membuat lead untuk cabangnya sendiri.',
+            ]);
+        }
+
+        $branchId = $user->isSales() || $user->isBranchAdmin()
+            ? $user->branch_id
+            : $request->input('branch_id');
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -77,15 +97,15 @@ class SalesLeadController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'address' => ['nullable', 'string'],
             'identity_number' => ['nullable', 'string', 'max:50'],
-            'branch_id' => $user->role === 'admin'
+            'branch_id' => $user->hasGlobalRoleScope()
                 ? ['required', 'exists:branches,id,is_active,1']
                 : ['nullable'],
             'source' => ['required', Rule::in(['walk_in', 'sales_proposal'])],
-            'sales_person_id' => $user->role === 'admin'
+            'sales_person_id' => $user->isSalesManager()
                 ? [
                     'required',
                     Rule::exists('users', 'id')
-                        ->where('role', 'sales')
+                        ->whereIn('role', Role::where('scope', Role::SCOPE_OWN)->pluck('slug')->all())
                         ->where('is_active', true)
                         ->where('branch_id', $branchId),
                 ]
@@ -98,7 +118,7 @@ class SalesLeadController extends Controller
             throw ValidationException::withMessages(['branch_id' => 'Cabang sales harus aktif.']);
         }
 
-        $salesPersonId = $user->role === 'sales' ? $user->id : $validated['sales_person_id'];
+        $salesPersonId = $user->isSalesManager() ? $validated['sales_person_id'] : $user->id;
 
         $lead = DB::transaction(function () use ($validated, $branchId, $salesPersonId, $user): SalesLead {
             $customer = Customer::create([
@@ -141,8 +161,12 @@ class SalesLeadController extends Controller
         $this->authorizeLead($request, $lead);
         $lead->load(['customer', 'branch', 'salesPerson', 'createdBy', 'activities.user', 'salesOrder']);
 
-        $salesPeople = $request->user()->role === 'admin'
-            ? User::where('role', 'sales')->where('is_active', true)->where('branch_id', $lead->branch_id)->orderBy('name')->get()
+        $salesPeople = $request->user()->isSalesManager()
+            ? User::whereHas('roleDefinition', fn (Builder $query) => $query->where('scope', Role::SCOPE_OWN))
+                ->where('is_active', true)
+                ->where('branch_id', $lead->branch_id)
+                ->orderBy('name')
+                ->get()
             : collect();
 
         return view('dealer.sales.leads.show', [
@@ -160,11 +184,11 @@ class SalesLeadController extends Controller
             'status' => ['required', Rule::in(['new', 'contacted', 'qualified', 'lost'])],
             'lost_reason' => ['nullable', 'string', 'max:2000', 'required_if:status,lost'],
             'next_follow_up_at' => ['nullable', 'date'],
-            'sales_person_id' => $request->user()->role === 'admin'
+            'sales_person_id' => $request->user()->isSalesManager()
                 ? [
                     'required',
                     Rule::exists('users', 'id')
-                        ->where('role', 'sales')
+                        ->whereIn('role', Role::where('scope', Role::SCOPE_OWN)->pluck('slug')->all())
                         ->where('is_active', true)
                         ->where('branch_id', $lead->branch_id),
                 ]
@@ -180,7 +204,7 @@ class SalesLeadController extends Controller
             'status' => $validated['status'],
             'lost_reason' => $validated['status'] === 'lost' ? $validated['lost_reason'] : null,
             'next_follow_up_at' => $validated['next_follow_up_at'] ?? null,
-            'sales_person_id' => $request->user()->role === 'admin' ? $validated['sales_person_id'] : $lead->sales_person_id,
+            'sales_person_id' => $request->user()->isSalesManager() ? $validated['sales_person_id'] : $lead->sales_person_id,
         ]);
 
         $description = 'Status lead diubah menjadi '.str_replace('_', ' ', $lead->status).'.';
@@ -233,9 +257,17 @@ class SalesLeadController extends Controller
 
     private function authorizeLead(Request $request, SalesLead $lead): void
     {
-        abort_unless(
-            $request->user()->role === 'admin' || $lead->sales_person_id === $request->user()->id,
-            403,
-        );
+        $user = $request->user();
+        if ($user->hasGlobalRoleScope()) {
+            return;
+        }
+
+        if ($user->isBranchAdmin()) {
+            abort_unless((int) $lead->branch_id === (int) $user->branch_id, 404);
+
+            return;
+        }
+
+        abort_unless($user->isSales() && (int) $lead->sales_person_id === (int) $user->id, 403);
     }
 }

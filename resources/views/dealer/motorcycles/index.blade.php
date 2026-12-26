@@ -16,13 +16,29 @@
         <div class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm"><p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Lokasi Terisi</p><p class="mt-2 text-3xl font-bold">{{ number_format($summary['locations']) }}</p></div>
     </div>
 
-    <form class="mt-6 grid gap-3 rounded-xl bg-white p-4 shadow-sm md:grid-cols-6" method="GET" action="{{ route('motorcycles.index') }}">
+    <form class="mt-6 grid gap-3 rounded-xl bg-white p-4 shadow-sm md:grid-cols-7" method="GET" action="{{ route('motorcycles.index') }}">
         <label class="text-xs font-semibold text-slate-500">Brand<select class="mt-1 h-10 w-full rounded border px-2" name="brand"><option value="">Semua Brand</option>@foreach($brands as $brand)<option value="{{ $brand->id }}" @selected(request('brand') == $brand->id)>{{ $brand->name }}</option>@endforeach</select></label>
         <label class="text-xs font-semibold text-slate-500">Model<select class="mt-1 h-10 w-full rounded border px-2" name="model"><option value="">Semua Model</option>@foreach($models as $model)<option value="{{ $model->id }}" @selected(request('model') == $model->id)>{{ $model->brand->name }} {{ $model->name }}</option>@endforeach</select></label>
         <label class="text-xs font-semibold text-slate-500">Variant<select class="mt-1 h-10 w-full rounded border px-2" name="variant"><option value="">Semua Variant</option>@foreach($variants as $variant)<option value="{{ $variant->id }}" @selected(request('variant') == $variant->id)>{{ $variant->motorcycleModel->brand->name }} {{ $variant->motorcycleModel->name }} {{ $variant->name }}</option>@endforeach</select></label>
-        <label class="text-xs font-semibold text-slate-500">Cabang<select class="mt-1 h-10 w-full rounded border px-2" name="branch"><option value="">Semua Cabang</option>@foreach($branches as $branch)<option value="{{ $branch->id }}" @selected(request('branch') == $branch->id)>{{ $branch->name }}</option>@endforeach</select></label>
+        <label class="text-xs font-semibold text-slate-500">Cabang<select class="mt-1 h-10 w-full rounded border px-2" name="branch"><option value="">Semua Cabang</option>@foreach($branches as $branch)<option value="{{ $branch->id }}" @selected(($filters['branch'] ?? request('branch')) == $branch->id)>{{ $branch->name }}</option>@endforeach</select></label>
         <label class="text-xs font-semibold text-slate-500">Lokasi<select class="mt-1 h-10 w-full rounded border px-2" name="location"><option value="">Semua Lokasi</option>@foreach($locations as $location)<option value="{{ $location->id }}" @selected(request('location') == $location->id)>{{ $location->branch?->name }} - {{ $location->name }}</option>@endforeach</select></label>
         <div class="flex items-end gap-2"><button class="h-10 flex-1 rounded bg-slate-900 text-sm font-semibold text-white">Filter</button><a class="h-10 rounded border px-3 py-2 text-sm" href="{{ route('motorcycles.index') }}">Reset</a></div>
+    </form>
+
+    <form class="mt-4 flex justify-end" method="GET" action="{{ route('motorcycles.index') }}">
+        @foreach ($filters as $name => $value)
+            @if ($value !== null && $value !== '')
+                <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+            @endif
+        @endforeach
+        <label class="flex items-center gap-2 text-sm text-slate-600">
+            Jumlah per halaman
+            <select class="h-10 rounded-lg border px-3" name="per_page" onchange="this.form.submit()" aria-label="Jumlah data per halaman">
+                @foreach ($perPageOptions as $option)
+                    <option value="{{ $option }}" @selected($perPage === $option)>{{ $option }}</option>
+                @endforeach
+            </select>
+        </label>
     </form>
 
     <div class="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">

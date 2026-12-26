@@ -8,10 +8,13 @@ use App\Models\Customer;
 use App\Models\Location;
 use App\Models\Motorcycle;
 use App\Models\MotorcycleModel;
+use App\Models\PurchaseOrder;
 use App\Models\SalesLead;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderDocument;
 use App\Models\SalesPayment;
+use App\Models\StockTransfer;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -23,20 +26,21 @@ class SalesModuleFeatureTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_can_create_branch_sales_account_and_sales_users_cannot_access_inventory_management(): void
+    public function test_superadmin_can_create_branch_sales_account_and_sales_users_cannot_access_inventory_management(): void
     {
         $admin = User::factory()->create();
         $branch = $this->createBranch('TEAM');
 
         $this->actingAs($admin)
-            ->post(route('sales-team.store'), [
+            ->post(route('users.store'), [
                 'name' => 'Sales Cabang',
                 'email' => 'sales.team@example.test',
+                'role' => User::ROLE_SALES,
                 'branch_id' => $branch->id,
                 'password' => 'secret-pass-123',
                 'password_confirmation' => 'secret-pass-123',
             ])
-            ->assertRedirect(route('sales-team.index'));
+            ->assertRedirect(route('users.index'));
 
         $salesPerson = User::where('email', 'sales.team@example.test')->firstOrFail();
         $this->assertSame('sales', $salesPerson->role);
@@ -97,6 +101,361 @@ class SalesModuleFeatureTest extends TestCase
         $this->actingAs($otherSalesPerson)
             ->get(route('sales-leads.show', $lead))
             ->assertForbidden();
+    }
+
+    public function test_branch_admin_only_sees_and_opens_sales_records_from_own_branch(): void
+    {
+        $ownFixture = $this->createSalesOrderFixture(branchSuffix: 'MGR-OWN');
+        $otherFixture = $this->createSalesOrderFixture(branchSuffix: 'MGR-OTHER');
+        $ownFixture['sale']->update(['status' => 'delivered']);
+        $branchAdmin = User::factory()->create([
+            'role' => User::ROLE_BRANCH_ADMIN,
+            'branch_id' => $ownFixture['branch']->id,
+        ]);
+        $ownLead = $this->createLeadFor($ownFixture, 'walk_in');
+        $otherLead = $this->createLeadFor($otherFixture, 'walk_in');
+
+        $this->actingAs($branchAdmin)
+            ->get(route('sales.index'))
+            ->assertOk()
+            ->assertSee($ownFixture['sale']->so_number)
+            ->assertDontSee($otherFixture['sale']->so_number)
+            ->assertViewHas('summary', fn ($summary) => (int) $summary->total_orders === 1
+                && (int) $summary->in_progress_orders === 0
+                && (int) $summary->delivered_orders === 1
+                && (float) $summary->delivered_revenue === 10000000.0);
+
+        $this->actingAs($branchAdmin)
+            ->get(route('sales.show', $ownFixture['sale']))
+            ->assertOk();
+
+        $this->actingAs($branchAdmin)
+            ->get(route('sales.show', $otherFixture['sale']))
+            ->assertNotFound();
+
+        $this->actingAs($branchAdmin)
+            ->get(route('sales-leads.index'))
+            ->assertOk()
+            ->assertSee($ownLead->customer->name)
+            ->assertDontSee($otherLead->customer->name);
+
+        $this->actingAs($branchAdmin)
+            ->get(route('sales-leads.show', $otherLead))
+            ->assertNotFound();
+
+        $this->actingAs($branchAdmin)
+            ->get(route('motorcycles.index'))
+            ->assertOk()
+            ->assertSee($ownFixture['motorcycle']->stock_code)
+            ->assertDontSee($otherFixture['motorcycle']->stock_code);
+
+        $this->actingAs($branchAdmin)
+            ->get(route('motorcycles.show', $ownFixture['motorcycle']))
+            ->assertOk();
+
+        $this->actingAs($branchAdmin)
+            ->get(route('motorcycles.show', $otherFixture['motorcycle']))
+            ->assertNotFound();
+
+        $this->actingAs($branchAdmin)
+            ->patch(route('motorcycles.update', $otherFixture['motorcycle']), [])
+            ->assertNotFound();
+
+        $this->actingAs($branchAdmin)
+            ->get(route('motorcycle-stock-summary'))
+            ->assertOk()
+            ->assertViewHas('summary', fn ($summary) => $summary['total'] === 1)
+            ->assertViewHas('aggregatedStock', fn ($rows) => collect($rows)->every(
+                fn ($row) => (int) $row['branch_id'] === (int) $ownFixture['branch']->id,
+            ));
+
+        $this->actingAs($branchAdmin)
+            ->get(route('motorcycle-masters.index'))
+            ->assertOk()
+            ->assertDontSee('Tambah Brand');
+
+        $this->actingAs($branchAdmin)
+            ->get(route('brands.create'))
+            ->assertForbidden();
+    }
+
+    public function test_branch_admin_can_set_target_but_only_delivery_counts_for_performance_and_commission(): void
+    {
+        $fixture = $this->createSalesOrderFixture(branchSuffix: 'TARGET');
+        $branchAdmin = User::factory()->create([
+            'role' => User::ROLE_BRANCH_ADMIN,
+            'branch_id' => $fixture['branch']->id,
+        ]);
+        $period = today()->format('Y-m');
+
+        $this->actingAs($branchAdmin)
+            ->post(route('sales-targets.store'), [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+                'sales_person_id' => $fixture['salesPerson']->id,
+                'target_units' => 1,
+                'target_revenue' => 10000000,
+                'commission_per_unit' => 250000,
+            ])
+            ->assertRedirect(route('sales-performance.index', ['period' => $period]));
+
+        $this->assertDatabaseHas('sales_targets', [
+            'sales_person_id' => $fixture['salesPerson']->id,
+            'branch_id' => $fixture['branch']->id,
+            'year' => (int) today()->format('Y'),
+            'month' => (int) today()->format('m'),
+            'commission_per_unit' => 250000,
+        ]);
+
+        $this->actingAs($branchAdmin)
+            ->get(route('sales-performance.index', ['period' => $period]))
+            ->assertOk()
+            ->assertViewHas('performance', function ($performance): bool {
+                $row = $performance->first();
+                $this->assertSame(0, $row['deliveredUnits']);
+                $this->assertSame(0.0, $row['estimatedCommission']);
+
+                return true;
+            });
+
+        $this->actingAs($fixture['salesPerson'])
+            ->post(route('sales.payments.store', $fixture['sale']), [
+                'amount' => 10000000,
+                'payment_date' => today()->toDateString(),
+                'reference_number' => 'TARGET-CASH',
+            ])
+            ->assertRedirect();
+        $payment = SalesPayment::where('sales_order_id', $fixture['sale']->id)->firstOrFail();
+        $this->actingAs($fixture['admin'])
+            ->patch(route('sales.payments.review', [$fixture['sale'], $payment]), ['status' => 'confirmed'])
+            ->assertRedirect();
+        $this->actingAs($fixture['salesPerson'])
+            ->post(route('sales.delivery.store', $fixture['sale']), [
+                'method' => 'pickup',
+                'scheduled_at' => now()->addDay()->format('Y-m-d H:i:s'),
+            ])
+            ->assertRedirect();
+        $this->actingAs($fixture['salesPerson'])
+            ->post(route('sales.delivery.confirm', $fixture['sale']), [
+                'received_by' => 'Customer Target',
+                'delivered_at' => now()->format('Y-m-d H:i:s'),
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($branchAdmin)
+            ->get(route('sales-performance.index', ['period' => $period]))
+            ->assertOk()
+            ->assertViewHas('performance', function ($performance): bool {
+                $row = $performance->first();
+                $this->assertSame(1, $row['deliveredUnits']);
+                $this->assertSame(10000000.0, $row['deliveredRevenue']);
+                $this->assertSame(250000.0, $row['estimatedCommission']);
+
+                return true;
+            });
+
+        $otherFixture = $this->createSalesOrderFixture(branchSuffix: 'TARGET-OTHER');
+        $this->actingAs($branchAdmin)
+            ->post(route('sales-targets.store'), [
+                'period' => $period,
+                'branch_id' => $otherFixture['branch']->id,
+                'sales_person_id' => $otherFixture['salesPerson']->id,
+                'target_units' => 1,
+                'target_revenue' => 10000000,
+                'commission_per_unit' => 100000,
+            ])
+            ->assertSessionHasErrors('branch_id');
+    }
+
+    public function test_branch_admin_purchase_order_is_forced_to_own_branch_and_other_orders_are_hidden(): void
+    {
+        $ownFixture = $this->createSalesOrderFixture(branchSuffix: 'PO-OWN');
+        $otherFixture = $this->createSalesOrderFixture(branchSuffix: 'PO-OTHER');
+        $branchAdmin = User::factory()->create([
+            'role' => User::ROLE_BRANCH_ADMIN,
+            'branch_id' => $ownFixture['branch']->id,
+        ]);
+        $supplier = Supplier::create([
+            'code' => 'SUP-'.$ownFixture['branch']->id,
+            'name' => 'Supplier Test',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($branchAdmin)
+            ->post(route('purchasing.store'), [
+                'supplier_id' => $supplier->id,
+                'branch_id' => $otherFixture['branch']->id,
+                'order_date' => today()->toDateString(),
+                'tax' => 0,
+                'items' => [[
+                    'motorcycle_model_id' => $ownFixture['motorcycle']->motorcycle_model_id,
+                    'motorcycle_variant_id' => null,
+                    'quantity' => 1,
+                    'unit_price' => 10000000,
+                ]],
+            ])
+            ->assertRedirect();
+
+        $ownPurchaseOrder = PurchaseOrder::where('branch_id', $ownFixture['branch']->id)->firstOrFail();
+        $this->assertDatabaseHas('purchase_orders', [
+            'id' => $ownPurchaseOrder->id,
+            'branch_id' => $ownFixture['branch']->id,
+        ]);
+
+        $this->actingAs($ownFixture['admin'])
+            ->post(route('purchasing.store'), [
+                'supplier_id' => $supplier->id,
+                'branch_id' => $otherFixture['branch']->id,
+                'order_date' => today()->toDateString(),
+                'tax' => 0,
+                'items' => [[
+                    'motorcycle_model_id' => $otherFixture['motorcycle']->motorcycle_model_id,
+                    'motorcycle_variant_id' => null,
+                    'quantity' => 1,
+                    'unit_price' => 10000000,
+                ]],
+            ])
+            ->assertRedirect();
+
+        $otherPurchaseOrder = PurchaseOrder::where('branch_id', $otherFixture['branch']->id)->firstOrFail();
+        $this->actingAs($branchAdmin)
+            ->get(route('purchasing.index'))
+            ->assertOk()
+            ->assertSee($ownPurchaseOrder->po_number)
+            ->assertDontSee($otherPurchaseOrder->po_number);
+
+        $this->actingAs($branchAdmin)
+            ->get(route('purchasing.show', $otherPurchaseOrder))
+            ->assertNotFound();
+
+        $this->actingAs($branchAdmin)
+            ->get(route('purchasing.receipt.create', $ownPurchaseOrder))
+            ->assertOk()
+            ->assertSee($ownFixture['location']->name)
+            ->assertDontSee($otherFixture['location']->name);
+
+        $this->actingAs($branchAdmin)
+            ->post(route('stock-transfers.store'), [
+                'from_location_id' => $ownFixture['location']->id,
+                'to_location_id' => $otherFixture['location']->id,
+                'motorcycle_ids' => [$ownFixture['motorcycle']->id],
+            ])
+            ->assertNotFound();
+
+        $this->actingAs($branchAdmin)
+            ->get(route('stock-transfers.available-units', ['location_id' => $otherFixture['location']->id]))
+            ->assertNotFound();
+
+        $ownFixture['motorcycle']->update(['stock_status' => 'available']);
+        $this->actingAs($ownFixture['admin'])
+            ->post(route('stock-transfers.store'), [
+                'from_location_id' => $ownFixture['location']->id,
+                'to_location_id' => $otherFixture['location']->id,
+                'motorcycle_ids' => [$ownFixture['motorcycle']->id],
+            ])
+            ->assertRedirect();
+        $crossBranchTransfer = StockTransfer::latest()->firstOrFail();
+
+        $this->actingAs($branchAdmin)
+            ->get(route('stock-transfers.show', $crossBranchTransfer))
+            ->assertNotFound();
+
+        $this->actingAs($branchAdmin)
+            ->post(route('stock-transfers.dispatch', $crossBranchTransfer))
+            ->assertNotFound();
+
+        $this->actingAs($branchAdmin)
+            ->post(route('purchasing.suppliers'), [
+                'code' => 'BRANCH-SUPPLIER',
+                'name' => 'Supplier',
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_sales_list_filters_results_and_summary_by_the_submitted_criteria(): void
+    {
+        $matchingFixture = $this->createSalesOrderFixture(branchSuffix: 'FILTER-MATCH');
+        $otherFixture = $this->createSalesOrderFixture(branchSuffix: 'FILTER-OTHER');
+        $saleDate = today()->subDay()->toDateString();
+        $matchingFixture['sale']->update([
+            'sale_date' => $saleDate,
+            'status' => 'delivered',
+        ]);
+        $otherFixture['sale']->update([
+            'sale_date' => $saleDate,
+            'status' => 'reserved',
+        ]);
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->get(route('sales.index', [
+                'search' => $matchingFixture['sale']->so_number,
+                'date_from' => $saleDate,
+                'date_to' => $saleDate,
+                'status' => 'delivered',
+                'source' => 'walk_in',
+                'payment_method' => 'cash',
+                'branch_id' => $matchingFixture['branch']->id,
+                'sales_person_id' => $matchingFixture['salesPerson']->id,
+                'per_page' => 5,
+            ]))
+            ->assertOk()
+            ->assertSee('name="per_page" onchange="this.form.submit()"', false)
+            ->assertSee($matchingFixture['sale']->so_number)
+            ->assertDontSee($otherFixture['sale']->so_number)
+            ->assertViewHas('summary', function ($summary): bool {
+                $this->assertSame(1, (int) $summary->total_orders);
+                $this->assertSame(0, (int) $summary->in_progress_orders);
+                $this->assertSame(1, (int) $summary->delivered_orders);
+                $this->assertSame(10000000.0, (float) $summary->delivered_revenue);
+
+                return true;
+            })
+            ->assertViewHas('salesOrders', function ($salesOrders) use ($matchingFixture): bool {
+                $this->assertSame(5, $salesOrders->perPage());
+                $this->assertSame(1, $salesOrders->total());
+                $this->assertSame($matchingFixture['sale']->id, $salesOrders->first()->id);
+                $this->assertStringContainsString('per_page=5', $salesOrders->url(2));
+
+                return true;
+            });
+    }
+
+    public function test_motorcycle_list_uses_selected_page_length_and_preserves_filters(): void
+    {
+        $fixture = $this->createSalesOrderFixture(branchSuffix: 'MOTOR-PAGE');
+
+        $this->actingAs($fixture['admin'])
+            ->get(route('motorcycles.index', [
+                'branch' => $fixture['branch']->id,
+                'per_page' => 200,
+            ]))
+            ->assertOk()
+            ->assertSee('name="per_page" onchange="this.form.submit()"', false)
+            ->assertViewHas('motorcycles', function ($motorcycles) use ($fixture): bool {
+                $this->assertSame(200, $motorcycles->perPage());
+                $this->assertSame(1, $motorcycles->total());
+                $this->assertSame($fixture['motorcycle']->id, $motorcycles->first()->id);
+                $this->assertStringContainsString('per_page=200', $motorcycles->url(2));
+                $this->assertStringContainsString('branch='.$fixture['branch']->id, $motorcycles->url(2));
+
+                return true;
+            });
+    }
+
+    public function test_sales_and_motorcycle_lists_reject_unsupported_page_lengths(): void
+    {
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->get(route('sales.index', ['per_page' => 25]))
+            ->assertRedirect()
+            ->assertSessionHasErrors('per_page');
+
+        $this->actingAs($admin)
+            ->get(route('motorcycles.index', ['per_page' => 25]))
+            ->assertRedirect()
+            ->assertSessionHasErrors('per_page');
     }
 
     public function test_cash_order_is_ranked_only_after_verified_payment_and_delivery(): void
@@ -271,7 +630,8 @@ class SalesModuleFeatureTest extends TestCase
             ->get(route('sales.show', $fixture['sale']))
             ->assertOk()
             ->assertSee('id="document-preview-card-'.$document->id.'"', false)
-            ->assertSee(route('sales.documents.preview', [$fixture['sale'], $document]));
+            ->assertSee(route('sales.documents.preview', [$fixture['sale'], $document]))
+            ->assertSee(route('sales.documents.destroy', [$fixture['sale'], $document]));
 
         $this->actingAs($fixture['salesPerson'])
             ->get(route('sales.documents.preview', [$fixture['sale'], $document]))
@@ -282,6 +642,58 @@ class SalesModuleFeatureTest extends TestCase
         $this->actingAs($otherSalesPerson)
             ->get(route('sales.documents.preview', [$fixture['sale'], $document]))
             ->assertForbidden();
+    }
+
+    public function test_sales_owner_can_delete_customer_document_but_other_sales_cannot(): void
+    {
+        $fixture = $this->createSalesOrderFixture();
+        $otherSalesPerson = $this->createSalesPerson($fixture['branch'], 'other-delete');
+        Storage::fake('local');
+        $filePath = 'sales-orders/'.$fixture['sale']->id.'/documents/customer-id.pdf';
+        Storage::disk('local')->put($filePath, 'private document');
+        $document = $fixture['sale']->documents()->create([
+            'document_type' => 'identity_card',
+            'file_path' => $filePath,
+            'status' => 'received',
+            'created_by_id' => $fixture['salesPerson']->id,
+        ]);
+
+        $this->actingAs($otherSalesPerson)
+            ->delete(route('sales.documents.destroy', [$fixture['sale'], $document]))
+            ->assertForbidden();
+
+        Storage::disk('local')->assertExists($filePath);
+        $this->assertDatabaseHas('sales_order_documents', ['id' => $document->id]);
+
+        $this->actingAs($fixture['salesPerson'])
+            ->delete(route('sales.documents.destroy', [$fixture['sale'], $document]))
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Dokumen berhasil dihapus.');
+
+        Storage::disk('local')->assertMissing($filePath);
+        $this->assertDatabaseMissing('sales_order_documents', ['id' => $document->id]);
+    }
+
+    public function test_customer_documents_cannot_be_deleted_after_a_sales_order_is_finalized(): void
+    {
+        $fixture = $this->createSalesOrderFixture();
+        $fixture['sale']->update(['status' => 'delivered']);
+        Storage::fake('local');
+        $filePath = 'sales-orders/'.$fixture['sale']->id.'/documents/customer-id.pdf';
+        Storage::disk('local')->put($filePath, 'private document');
+        $document = $fixture['sale']->documents()->create([
+            'document_type' => 'identity_card',
+            'file_path' => $filePath,
+            'status' => 'received',
+            'created_by_id' => $fixture['salesPerson']->id,
+        ]);
+
+        $this->actingAs($fixture['salesPerson'])
+            ->delete(route('sales.documents.destroy', [$fixture['sale'], $document]))
+            ->assertSessionHasErrors('document');
+
+        Storage::disk('local')->assertExists($filePath);
+        $this->assertDatabaseHas('sales_order_documents', ['id' => $document->id]);
     }
 
     public function test_document_preview_returns_404_when_document_belongs_to_another_order(): void
@@ -302,6 +714,13 @@ class SalesModuleFeatureTest extends TestCase
         $this->actingAs($fixture['salesPerson'])
             ->get(route('sales.documents.preview', [$fixture['sale'], $document]))
             ->assertNotFound();
+
+        $this->actingAs($fixture['salesPerson'])
+            ->delete(route('sales.documents.destroy', [$fixture['sale'], $document]))
+            ->assertNotFound();
+
+        Storage::disk('local')->assertExists($filePath);
+        $this->assertDatabaseHas('sales_order_documents', ['id' => $document->id]);
     }
 
     public function test_document_preview_returns_415_when_file_mime_type_is_unsupported(): void
@@ -429,6 +848,21 @@ class SalesModuleFeatureTest extends TestCase
             'role' => 'sales',
             'branch_id' => $branch->id,
             'is_active' => true,
+        ]);
+    }
+
+    /**
+     * @param  array{branch: Branch, salesPerson: User, customer: Customer}  $fixture
+     */
+    private function createLeadFor(array $fixture, string $source): SalesLead
+    {
+        return SalesLead::create([
+            'customer_id' => $fixture['customer']->id,
+            'branch_id' => $fixture['branch']->id,
+            'sales_person_id' => $fixture['salesPerson']->id,
+            'created_by_id' => $fixture['salesPerson']->id,
+            'source' => $source,
+            'status' => 'new',
         ]);
     }
 }

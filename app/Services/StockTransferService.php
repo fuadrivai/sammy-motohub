@@ -7,7 +7,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 interface StockTransferService
 {
-    public function paginate(): LengthAwarePaginator;
+    public function paginate(?int $branchId = null): LengthAwarePaginator;
 
     public function create(array $data, array $motorcycleIds, int $createdBy): StockTransfer;
 

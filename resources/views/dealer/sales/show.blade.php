@@ -3,6 +3,8 @@
 @section('title', $salesOrder->so_number.' - Sammy MotoHub')
 
 @section('content')
+    @php($canManageWorkflow = auth()->user()->hasPermission('sales.workflow.manage'))
+
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <p class="text-sm text-slate-500">Sales Order | {{ $salesOrder->so_number }}</p>
@@ -62,13 +64,20 @@
                         <div class="mt-3 flex justify-end gap-3 text-xs font-semibold">
                             <a class="text-orange-600 underline" href="{{ $previewUrl }}" target="_blank" rel="noopener">Buka Pratinjau</a>
                             <a class="text-slate-700 underline" href="{{ route('sales.documents.download', [$salesOrder, $document]) }}">Unduh</a>
+                            @if ($canManageWorkflow && ! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
+                                <form method="POST" action="{{ route('sales.documents.destroy', [$salesOrder, $document]) }}" onsubmit="return confirm('Hapus dokumen ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="text-red-600 underline" type="submit">Hapus</button>
+                                </form>
+                            @endif
                         </div>
                     </article>
                 @empty
                     <p class="text-sm text-slate-500 sm:col-span-2">Belum ada dokumen.</p>
                 @endforelse
             </div>
-            @if (! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
+            @if ($canManageWorkflow && ! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
                 <form class="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2" method="POST" enctype="multipart/form-data" action="{{ route('sales.documents.store', $salesOrder) }}">
                     @csrf
                     <label class="text-sm font-semibold">Jenis dokumen
@@ -100,7 +109,7 @@
                     <p class="text-sm text-slate-500">Belum ada jadwal / hasil survey.</p>
                 @endforelse
             </div>
-            @if (! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
+            @if ($canManageWorkflow && ! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
                 <form class="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2" method="POST" action="{{ route('sales.surveys.store', $salesOrder) }}">
                     @csrf
                     <label class="text-sm font-semibold">Status
@@ -134,7 +143,7 @@
                         <p class="text-sm text-slate-500">Belum ada pengajuan leasing.</p>
                     @endforelse
                 </div>
-                @if (! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
+                @if ($canManageWorkflow && ! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
                     <form class="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2" method="POST" action="{{ route('sales.credit-applications.store', $salesOrder) }}">
                         @csrf
                         <label class="text-sm font-semibold">Perusahaan leasing
@@ -189,7 +198,7 @@
                     <p class="text-sm text-slate-500">Belum ada pembayaran.</p>
                 @endforelse
             </div>
-            @if (! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
+            @if ($canManageWorkflow && ! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
                 <form class="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2" method="POST" action="{{ route('sales.payments.store', $salesOrder) }}">
                     @csrf
                     <label class="text-sm font-semibold">Jumlah diterima
@@ -219,7 +228,7 @@
                     <p class="text-sm text-slate-500">Belum ada jadwal serah-terima.</p>
                 @endforelse
             </div>
-            @if ($canDeliver && ! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
+            @if ($canManageWorkflow && $canDeliver && ! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
                 <form class="mt-4 grid gap-3 border-t pt-4" method="POST" action="{{ route('sales.delivery.store', $salesOrder) }}">
                     @csrf
                     <label class="text-sm font-semibold">Metode
@@ -233,10 +242,10 @@
                     </label>
                     <button class="rounded-lg border px-4 py-2 text-sm font-semibold">Simpan Jadwal</button>
                 </form>
-            @elseif (! $canDeliver && ! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
+            @elseif ($canManageWorkflow && ! $canDeliver && ! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
                 <p class="mt-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">Selesaikan persetujuan leasing dan verifikasi DP, atau lunasi transaksi tunai, sebelum menjadwalkan serah-terima.</p>
             @endif
-            @if ($canDeliver && $salesOrder->delivery?->status === 'scheduled')
+            @if ($canManageWorkflow && $canDeliver && $salesOrder->delivery?->status === 'scheduled')
                 <form class="mt-4 grid gap-3 border-t pt-4" method="POST" action="{{ route('sales.delivery.confirm', $salesOrder) }}">
                     @csrf
                     <label class="text-sm font-semibold">Nama penerima unit
@@ -251,7 +260,7 @@
         </section>
     </div>
 
-    @if (! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
+    @if ($canManageWorkflow && ! in_array($salesOrder->status, ['delivered', 'cancelled'], true))
         <section class="mt-5 rounded-xl border border-red-200 bg-white p-5">
             <h2 class="font-bold text-red-700">Batalkan Sales Order</h2>
             <p class="mt-1 text-sm text-slate-500">Unit yang masih direservasi akan dilepas kembali ke stok tersedia.</p>

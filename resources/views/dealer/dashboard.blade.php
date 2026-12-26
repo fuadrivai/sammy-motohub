@@ -8,9 +8,11 @@
             <p class="text-sm text-slate-500">Ringkasan operasional dealer</p>
             <h1 class="mt-1 text-2xl font-bold text-slate-900">Dashboard</h1>
         </div>
-        <a href="{{ route('motorcycles.create') }}" class="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-orange-600">
-            + Tambah Unit
-        </a>
+        @if (auth()->user()->hasPermission('inventory.manage'))
+            <a href="{{ route('motorcycles.create') }}" class="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-orange-600">
+                + Tambah Unit
+            </a>
+        @endif
     </div>
 
     <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -94,7 +96,9 @@
                 <h2 class="font-bold">Unit Terbaru</h2>
                 <p class="mt-1 text-xs text-slate-400">Pencatatan inventori terbaru</p>
             </div>
-            <a href="{{ route('motorcycles.index') }}" class="text-sm font-semibold text-orange-500">Lihat semua</a>
+            @if (auth()->user()->hasPermission('inventory.manage'))
+                <a href="{{ route('motorcycles.index') }}" class="text-sm font-semibold text-orange-500">Lihat semua</a>
+            @endif
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
@@ -104,7 +108,13 @@
                 <tbody>
                     @forelse ($recentMotorcycles as $motorcycle)
                         <tr class="border-t border-slate-100">
-                            <td class="px-5 py-4"><a class="font-semibold text-orange-600" href="{{ route('motorcycles.show', $motorcycle) }}">{{ $motorcycle->stock_code }}</a></td>
+                            <td class="px-5 py-4">
+                                @if (auth()->user()->hasPermission('inventory.manage'))
+                                    <a class="font-semibold text-orange-600" href="{{ route('motorcycles.show', $motorcycle) }}">{{ $motorcycle->stock_code }}</a>
+                                @else
+                                    <span class="font-semibold">{{ $motorcycle->stock_code }}</span>
+                                @endif
+                            </td>
                             <td class="px-5 py-4">{{ $motorcycle->motorcycleModel->brand->name }} {{ $motorcycle->motorcycleModel->name }}</td>
                             <td class="px-5 py-4 text-slate-500">{{ $motorcycle->location?->name ?? '-' }}</td>
                             <td class="px-5 py-4 capitalize">{{ $motorcycle->condition }}</td>

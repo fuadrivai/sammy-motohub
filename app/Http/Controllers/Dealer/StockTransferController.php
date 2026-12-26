@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Location;
 use App\Models\Motorcycle;
 use App\Models\StockTransfer;
+use App\Models\User;
 use App\Services\StockTransferService;
 use Illuminate\Http\Request;
 
@@ -13,15 +14,21 @@ class StockTransferController extends Controller
 {
     public function __construct(private readonly StockTransferService $transferService) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        return view('dealer.stock-transfers.index', ['transfers' => $this->transferService->paginate()]);
+        $branchId = $request->user()->isBranchAdmin() ? (int) $request->user()->branch_id : null;
+
+        return view('dealer.stock-transfers.index', ['transfers' => $this->transferService->paginate($branchId)]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
         return view('dealer.stock-transfers.create', [
-            'locations' => Location::with('branch')->where('is_active', true)->orderBy('name')->get(),
+            'locations' => Location::with('branch')
+                ->where('is_active', true)
+                ->when($request->user()->isBranchAdmin(), fn ($query) => $query->where('branch_id', $request->user()->branch_id))
+                ->orderBy('name')
+                ->get(),
         ]);
     }
 
@@ -34,6 +41,13 @@ class StockTransferController extends Controller
             'motorcycle_ids.*' => ['required', 'exists:motorcycles,id'],
             'notes' => ['nullable', 'string'],
         ]);
+        if ($request->user()->isBranchAdmin()) {
+            $locationCount = Location::whereIn('id', [
+                $validated['from_location_id'],
+                $validated['to_location_id'],
+            ])->where('branch_id', $request->user()->branch_id)->count();
+            abort_unless($locationCount === 2, 404);
+        }
 
         try {
             $transfer = $this->transferService->create($validated, $validated['motorcycle_ids'], $request->user()->id);
@@ -44,15 +58,18 @@ class StockTransferController extends Controller
         }
     }
 
-    public function show(StockTransfer $stockTransfer)
+    public function show(Request $request, StockTransfer $stockTransfer)
     {
+        $this->authorizeTransfer($request->user(), $stockTransfer);
         $stockTransfer->load(['fromLocation.branch', 'toLocation.branch', 'items.motorcycle.motorcycleModel.brand']);
 
         return view('dealer.stock-transfers.show', ['transfer' => $stockTransfer]);
     }
 
-    public function dispatch(StockTransfer $stockTransfer)
+    public function dispatch(Request $request, StockTransfer $stockTransfer)
     {
+        $this->authorizeTransfer($request->user(), $stockTransfer);
+
         try {
             $this->transferService->dispatch($stockTransfer);
 
@@ -64,6 +81,8 @@ class StockTransferController extends Controller
 
     public function receive(StockTransfer $stockTransfer, Request $request)
     {
+        $this->authorizeTransfer($request->user(), $stockTransfer);
+
         try {
             $this->transferService->receive($stockTransfer, $request->user()->id);
 
@@ -73,8 +92,10 @@ class StockTransferController extends Controller
         }
     }
 
-    public function cancel(StockTransfer $stockTransfer)
+    public function cancel(Request $request, StockTransfer $stockTransfer)
     {
+        $this->authorizeTransfer($request->user(), $stockTransfer);
+
         try {
             $this->transferService->cancel($stockTransfer);
 
@@ -87,6 +108,12 @@ class StockTransferController extends Controller
     public function availableUnits(Request $request)
     {
         $locationId = $request->integer('location_id');
+        if ($request->user()->isBranchAdmin()) {
+            abort_unless(
+                Location::whereKey($locationId)->where('branch_id', $request->user()->branch_id)->exists(),
+                404,
+            );
+        }
 
         return response()->json(
             Motorcycle::with(['motorcycleModel.brand'])
@@ -100,5 +127,19 @@ class StockTransferController extends Controller
                     'label' => ($motorcycle->motorcycleModel->brand->name ?? '').' '.($motorcycle->motorcycleModel->name ?? '').' - '.$motorcycle->stock_code,
                 ]),
         );
+    }
+
+    private function authorizeTransfer(User $user, StockTransfer $transfer): void
+    {
+        if (! $user->isBranchAdmin()) {
+            return;
+        }
+
+        $locationsInBranch = Location::whereIn('id', [
+            $transfer->from_location_id,
+            $transfer->to_location_id,
+        ])->where('branch_id', $user->branch_id)->count();
+
+        abort_unless($locationsInBranch === 2, 404);
     }
 }

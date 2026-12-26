@@ -21,10 +21,6 @@ class WebLoginController extends Controller
 
         $request->session()->regenerate();
 
-        $destination = $request->user()->role === 'sales'
-            ? route('sales-leads.index')
-            : route('dashboard');
-
-        return redirect()->intended($destination);
+        return redirect()->intended(route($request->user()->landingRouteName()));
     }
 }

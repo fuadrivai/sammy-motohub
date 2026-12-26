@@ -122,3 +122,110 @@ document.querySelectorAll('#sidebar nav details > summary').forEach((summary) =>
         animateSubmenu(summary.parentElement, summary);
     });
 });
+
+document.querySelectorAll('[data-month-picker]').forEach((picker) => {
+    const valueInput = picker.querySelector('[data-month-picker-value]');
+    const trigger = picker.querySelector('[data-month-picker-trigger]');
+    const popup = picker.querySelector('[data-month-picker-popup]');
+    const yearLabel = picker.querySelector('[data-month-picker-year]');
+    const display = picker.querySelector('[data-month-picker-display]');
+    const monthChoices = [...picker.querySelectorAll('[data-month-picker-choice]')];
+
+    if (!valueInput || !trigger || !popup || !yearLabel || !display) {
+        return;
+    }
+
+    const currentDate = new Date();
+    const [initialYear, initialMonth] = valueInput.value.split('-').map(Number);
+    let selectedYear = initialYear || currentDate.getFullYear();
+    let selectedMonth = initialMonth || currentDate.getMonth() + 1;
+    let displayedYear = selectedYear;
+
+    const updateDisplay = () => {
+        const selectedDate = new Date(selectedYear, selectedMonth - 1, 1);
+        display.textContent = new Intl.DateTimeFormat('id-ID', {
+            month: 'long',
+            year: 'numeric',
+        }).format(selectedDate);
+        trigger.setAttribute('aria-label', `Pilih periode: ${display.textContent}`);
+        yearLabel.textContent = String(displayedYear);
+
+        monthChoices.forEach((choice) => {
+            const isSelected = displayedYear === selectedYear
+                && Number(choice.dataset.month) === selectedMonth;
+            choice.setAttribute('aria-pressed', String(isSelected));
+            choice.classList.toggle('bg-orange-500', isSelected);
+            choice.classList.toggle('text-white', isSelected);
+            choice.classList.toggle('hover:bg-orange-600', isSelected);
+            choice.classList.toggle('text-slate-600', !isSelected);
+            choice.classList.toggle('hover:bg-orange-50', !isSelected);
+            choice.classList.toggle('hover:text-orange-700', !isSelected);
+        });
+    };
+
+    const closePopup = (returnFocus = false) => {
+        popup.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+        if (returnFocus) {
+            trigger.focus();
+        }
+    };
+
+    const selectMonth = (year, month) => {
+        selectedYear = year;
+        selectedMonth = month;
+        displayedYear = year;
+        valueInput.value = `${year}-${String(month).padStart(2, '0')}`;
+        updateDisplay();
+        closePopup(true);
+        valueInput.dispatchEvent(new Event('input', { bubbles: true }));
+        valueInput.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    trigger.addEventListener('click', () => {
+        const isOpening = popup.hidden;
+        popup.hidden = !isOpening;
+        trigger.setAttribute('aria-expanded', String(isOpening));
+        if (isOpening) {
+            displayedYear = selectedYear;
+            updateDisplay();
+            monthChoices.find((choice) => Number(choice.dataset.month) === selectedMonth)?.focus();
+        }
+    });
+
+    picker.querySelector('[data-month-picker-previous]')?.addEventListener('click', () => {
+        displayedYear -= 1;
+        updateDisplay();
+    });
+
+    picker.querySelector('[data-month-picker-next]')?.addEventListener('click', () => {
+        displayedYear += 1;
+        updateDisplay();
+    });
+
+    monthChoices.forEach((choice) => {
+        choice.addEventListener('click', () => {
+            selectMonth(displayedYear, Number(choice.dataset.month));
+        });
+    });
+
+    picker.querySelector('[data-month-picker-current]')?.addEventListener('click', () => {
+        selectMonth(currentDate.getFullYear(), currentDate.getMonth() + 1);
+    });
+
+    picker.querySelector('[data-month-picker-close]')?.addEventListener('click', () => closePopup(true));
+
+    document.addEventListener('click', (event) => {
+        if (!picker.contains(event.target)) {
+            closePopup();
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !popup.hidden) {
+            closePopup(true);
+        }
+    });
+
+    updateDisplay();
+});

@@ -5,7 +5,7 @@
 @section('content')
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <p class="text-sm text-slate-500">Kelola hierarki kendaraan dari satu halaman</p>
+            <p class="text-sm text-slate-500">{{ auth()->user()->hasPermission('motorcycle-masters.manage') ? 'Kelola hierarki kendaraan dari satu halaman' : 'Referensi katalog kendaraan bersama seluruh cabang' }}</p>
             <h1 class="mt-1 text-2xl font-bold text-slate-900">Master Kendaraan</h1>
         </div>
         <a href="{{ route('motorcycles.create') }}" class="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600">Buka Inventori</a>
@@ -25,7 +25,8 @@
     </div>
 
     <div class="mt-5" data-panel="brands" @if($activeTab !== 'brands') hidden @endif>
-        <div class="grid gap-5 lg:grid-cols-[340px_1fr]">
+        <div class="{{ auth()->user()->hasPermission('motorcycle-masters.manage') ? 'grid gap-5 lg:grid-cols-[340px_1fr]' : '' }}">
+            @if (auth()->user()->hasPermission('motorcycle-masters.manage'))
             <form class="h-fit rounded-xl border border-slate-100 bg-white p-5 shadow-sm" method="POST" action="{{ route('brands.store') }}">
                 @csrf <input type="hidden" name="_redirect_tab" value="brands">
                 <h2 class="font-bold">Tambah Brand</h2>
@@ -34,16 +35,18 @@
                 <label class="mt-4 block text-sm font-semibold">Nama<input class="mt-2 h-11 w-full rounded-lg border px-3" name="name" required></label>
                 <button class="mt-5 w-full rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">Simpan Brand</button>
             </form>
+            @endif
             <div class="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm">
                 <table class="w-full text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-400"><tr><th class="p-4 text-left">Kode</th><th class="p-4 text-left">Nama</th><th class="p-4 text-left">Aksi</th></tr></thead><tbody>
-                @foreach ($brands as $brand)<tr class="border-t"><td class="p-4 font-semibold text-orange-600">{{ $brand->code }}</td><td class="p-4">{{ $brand->name }}</td><td class="p-4"><a class="text-orange-600" href="{{ route('brands.edit', $brand) }}">Edit</a></td></tr>@endforeach
+                @foreach ($brands as $brand)<tr class="border-t"><td class="p-4 font-semibold text-orange-600">{{ $brand->code }}</td><td class="p-4">{{ $brand->name }}</td><td class="p-4">@if (auth()->user()->hasPermission('motorcycle-masters.manage'))<a class="text-orange-600" href="{{ route('brands.edit', $brand) }}">Edit</a>@else<span class="text-slate-400">Lihat</span>@endif</td></tr>@endforeach
                 </tbody></table>
             </div>
         </div>
     </div>
 
     <div class="mt-5" data-panel="models" @if($activeTab !== 'models') hidden @endif>
-        <div class="grid gap-5 lg:grid-cols-[340px_1fr]">
+        <div class="{{ auth()->user()->hasPermission('motorcycle-masters.manage') ? 'grid gap-5 lg:grid-cols-[340px_1fr]' : '' }}">
+            @if (auth()->user()->hasPermission('motorcycle-masters.manage'))
             <form class="h-fit rounded-xl border border-slate-100 bg-white p-5 shadow-sm" method="POST" action="{{ route('motorcycle-models.store') }}">
                 @csrf
                 <input type="hidden" name="_redirect_tab" value="models">
@@ -53,12 +56,14 @@
                 <label class="mt-4 block text-sm font-semibold">Nama Model<input class="mt-2 h-11 w-full rounded-lg border px-3" name="name" required></label>
                 <button class="mt-5 w-full rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">Simpan Model</button>
             </form>
+            @endif
             <div class="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm"><table class="w-full text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-400"><tr><th class="p-4 text-left">Brand</th><th class="p-4 text-left">Kode</th><th class="p-4 text-left">Model</th></tr></thead><tbody>@foreach($models as $model)<tr class="border-t"><td class="p-4">{{ $model->brand->name }}</td><td class="p-4 font-semibold text-orange-600">{{ $model->code }}</td><td class="p-4">{{ $model->name }}</td></tr>@endforeach</tbody></table></div>
         </div>
     </div>
 
     <div class="mt-5" data-panel="variants" @if($activeTab !== 'variants') hidden @endif>
-        <div class="grid gap-5 lg:grid-cols-[340px_1fr]">
+        <div class="{{ auth()->user()->hasPermission('motorcycle-masters.manage') ? 'grid gap-5 lg:grid-cols-[340px_1fr]' : '' }}">
+            @if (auth()->user()->hasPermission('motorcycle-masters.manage'))
             <form class="h-fit rounded-xl border border-slate-100 bg-white p-5 shadow-sm" method="POST" action="{{ route('motorcycle-variants.store') }}">
                 @csrf
                 <input type="hidden" name="_redirect_tab" value="variants">
@@ -70,12 +75,14 @@
                 <input type="hidden" name="is_active" value="1">
                 <button class="mt-5 w-full rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">Simpan Variant</button>
             </form>
+            @endif
             <div class="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm"><table class="w-full text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-400"><tr><th class="p-4 text-left">Model</th><th class="p-4 text-left">Kode</th><th class="p-4 text-left">Variant</th></tr></thead><tbody>@foreach($variants as $variant)<tr class="border-t"><td class="p-4">{{ $variant->motorcycleModel->brand->name }} {{ $variant->motorcycleModel->name }}</td><td class="p-4 font-semibold text-orange-600">{{ $variant->code }}</td><td class="p-4">{{ $variant->name }}</td></tr>@endforeach</tbody></table></div>
         </div>
     </div>
 
     <div class="mt-5" data-panel="colors" @if($activeTab !== 'colors') hidden @endif>
-        <div class="grid gap-5 lg:grid-cols-[340px_1fr]">
+        <div class="{{ auth()->user()->hasPermission('motorcycle-masters.manage') ? 'grid gap-5 lg:grid-cols-[340px_1fr]' : '' }}">
+            @if (auth()->user()->hasPermission('motorcycle-masters.manage'))
             <form class="h-fit rounded-xl border border-slate-100 bg-white p-5 shadow-sm" method="POST" action="{{ route('motorcycle-colors.store') }}">
                 @csrf
                 <h2 class="font-bold">Tambah Warna</h2>
@@ -84,6 +91,7 @@
                 <input type="hidden" name="is_active" value="1">
                 <button class="mt-5 w-full rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">Simpan Warna</button>
             </form>
+            @endif
             <div class="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm"><table class="w-full text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-400"><tr><th class="p-4 text-left">Kode</th><th class="p-4 text-left">Nama</th></tr></thead><tbody>@foreach($colors as $color)<tr class="border-t"><td class="p-4 font-semibold text-orange-600">{{ $color->code }}</td><td class="p-4">{{ $color->name }}</td></tr>@endforeach</tbody></table></div>
         </div>
     </div>

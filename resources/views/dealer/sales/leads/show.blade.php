@@ -13,7 +13,7 @@
             <p class="mt-1 text-sm text-slate-500">{{ $lead->customer->phone }} | {{ $lead->branch->name }}</p>
         </div>
         <div class="flex gap-3">
-            @if (! $lead->salesOrder && ! in_array($lead->status, ['won', 'lost'], true))
+            @if (auth()->user()->hasPermission('sales.orders.create') && ! $lead->salesOrder && ! in_array($lead->status, ['won', 'lost'], true))
                 <a href="{{ route('sales.create', ['lead_id' => $lead->id]) }}" class="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">Buat Sales Order</a>
             @endif
             <a href="{{ route('sales-leads.index') }}" class="rounded-lg border px-4 py-2.5 text-sm font-semibold">Kembali</a>
@@ -26,7 +26,7 @@
         </div>
     @endif
 
-    <div class="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+    <div class="mt-6 grid min-h-[calc(100vh-11rem)] w-full content-start gap-5 sm:min-h-[calc(100vh-13rem)] xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,2fr)_minmax(420px,1fr)]">
         <div class="grid content-start gap-5">
             <section class="grid gap-4 rounded-xl bg-white p-5 shadow-sm sm:grid-cols-2">
                 <div><p class="text-xs text-slate-500">Sumber</p><p class="mt-1 font-semibold capitalize">{{ str_replace('_', ' ', $lead->source) }}</p></div>
@@ -44,7 +44,9 @@
             @if ($lead->salesOrder)
                 <section class="rounded-xl border border-orange-200 bg-orange-50 p-5">
                     <p class="text-sm font-semibold text-orange-800">Sales Order {{ $lead->salesOrder->so_number }} | {{ str_replace('_', ' ', $lead->salesOrder->status) }}</p>
-                    <a class="mt-2 inline-block text-sm font-semibold text-orange-700 underline" href="{{ route('sales.show', $lead->salesOrder) }}">Buka Sales Order</a>
+                    @if (auth()->user()->hasPermission('sales.orders.view'))
+                        <a class="mt-2 inline-block text-sm font-semibold text-orange-700 underline" href="{{ route('sales.show', $lead->salesOrder) }}">Buka Sales Order</a>
+                    @endif
                 </section>
             @endif
 
@@ -70,7 +72,7 @@
         </div>
 
         <aside class="grid content-start gap-5">
-            @if (! $lead->salesOrder && ! in_array($lead->status, ['won', 'lost'], true))
+            @if (auth()->user()->hasPermission('sales.leads.manage') && ! $lead->salesOrder && ! in_array($lead->status, ['won', 'lost'], true))
                 <section class="rounded-xl bg-white p-5 shadow-sm">
                     <h2 class="font-bold">Perbarui Lead</h2>
                     <form class="mt-4 grid gap-3" method="POST" action="{{ route('sales-leads.update', $lead) }}">
@@ -83,7 +85,7 @@
                                 @endforeach
                             </select>
                         </label>
-                        @if (auth()->user()->role === 'admin')
+                        @if (auth()->user()->isSalesManager())
                             <label class="text-sm font-semibold">Sales owner
                                 <select class="mt-1 h-10 w-full rounded border px-3 font-normal" name="sales_person_id" required>
                                     @foreach ($salesPeople as $salesPerson)

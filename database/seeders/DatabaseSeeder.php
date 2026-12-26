@@ -19,7 +19,7 @@ class DatabaseSeeder extends Seeder
     {
         User::updateOrCreate(
             ['email' => 'test@example.com'],
-            ['name' => 'Test User', 'password' => Hash::make('password'), 'role' => 'admin', 'is_active' => true],
+            ['name' => 'Test User', 'password' => Hash::make('password'), 'role' => User::ROLE_SUPERADMIN, 'is_active' => true],
         );
 
         $jakarta = Branch::updateOrCreate(

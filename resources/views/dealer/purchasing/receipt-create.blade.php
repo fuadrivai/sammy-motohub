@@ -5,7 +5,7 @@
 @section('content')
     <h1 class="text-2xl font-bold">Goods Receipt - {{ $purchaseOrder->po_number }}</h1>
     @if ($errors->any())<div class="mt-5 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
-    <form class="mt-6 rounded-xl bg-white p-6 shadow-sm" method="POST" action="{{ route('purchasing.receipt.store', $purchaseOrder) }}">
+    <form class="mt-6 min-h-[calc(100vh-11rem)] w-full rounded-xl bg-white p-4 shadow-sm sm:min-h-[calc(100vh-13rem)] sm:p-8" method="POST" action="{{ route('purchasing.receipt.store', $purchaseOrder) }}">
         @csrf
         <div class="grid gap-5 md:grid-cols-2">
             <label class="text-sm font-semibold">Lokasi Penerimaan<select class="mt-2 h-11 w-full rounded border px-3" name="location_id" required><option value="">Pilih lokasi</option>@foreach($locations as $location)<option value="{{ $location->id }}">{{ $location->branch?->name }} - {{ $location->name }}</option>@endforeach</select></label>

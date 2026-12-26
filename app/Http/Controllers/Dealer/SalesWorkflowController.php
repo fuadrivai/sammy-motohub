@@ -23,6 +23,7 @@ class SalesWorkflowController extends Controller
     public function storeDocument(Request $request, SalesOrder $sale): RedirectResponse
     {
         $this->authorizeSalesOrder($request, $sale);
+        $this->ensureDocumentsCanBeModified($sale);
         $validated = $request->validate([
             'document_type' => ['required', Rule::in(self::DOCUMENT_TYPES)],
             'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
@@ -54,6 +55,29 @@ class SalesWorkflowController extends Controller
         abort_unless($document->file_path && Storage::disk('local')->exists($document->file_path), 404);
 
         return Storage::disk('local')->download($document->file_path, basename($document->file_path));
+    }
+
+    public function destroyDocument(Request $request, SalesOrder $sale, SalesOrderDocument $document): RedirectResponse
+    {
+        $this->authorizeSalesOrder($request, $sale);
+        $document = $sale->documents()->whereKey($document->id)->firstOrFail();
+        $this->ensureDocumentsCanBeModified($sale);
+
+        $filePath = $document->file_path;
+        if ($filePath && ! str_starts_with($filePath, 'sales-orders/'.$sale->id.'/documents/')) {
+            abort(404);
+        }
+
+        $disk = Storage::disk('local');
+        if ($filePath && $disk->exists($filePath) && ! $disk->delete($filePath)) {
+            throw new \RuntimeException('Dokumen gagal dihapus. Silakan coba kembali.');
+        }
+
+        $documentType = $document->document_type;
+        $document->deleteOrFail();
+        $this->recordSalesActivity($sale, $request, 'document_deleted', 'Dokumen '.$documentType.' dihapus.');
+
+        return back()->with('success', 'Dokumen berhasil dihapus.');
     }
 
     public function previewDocument(Request $request, SalesOrder $sale, SalesOrderDocument $document): StreamedResponse
@@ -112,7 +136,7 @@ class SalesWorkflowController extends Controller
 
         $this->ensureCreditApplicationPrerequisites($sale);
 
-        $availableStatuses = $request->user()->role === 'admin'
+        $availableStatuses = $request->user()->isSalesManager()
             ? ['draft', 'submitted', 'approved', 'rejected']
             : ['draft', 'submitted'];
 
@@ -173,7 +197,7 @@ class SalesWorkflowController extends Controller
             return $lockedSale->payments()->create([
                 ...$validated,
                 'payment_type' => $paymentType,
-                'status' => $request->user()->role === 'admin' ? 'confirmed' : 'pending',
+                'status' => $request->user()->isSalesManager() ? 'confirmed' : 'pending',
                 'created_by_id' => $request->user()->id,
             ]);
         });
@@ -194,7 +218,8 @@ class SalesWorkflowController extends Controller
 
     public function reviewPayment(Request $request, SalesOrder $sale, SalesPayment $payment): RedirectResponse
     {
-        abort_unless($request->user()->role === 'admin', 403);
+        abort_unless($request->user()->isSalesManager(), 403);
+        $this->authorizeSalesOrder($request, $sale);
         $payment = $sale->payments()->whereKey($payment->id)->firstOrFail();
         $validated = $request->validate([
             'status' => ['required', Rule::in(['confirmed', 'rejected'])],
@@ -397,6 +422,15 @@ class SalesWorkflowController extends Controller
         }
     }
 
+    private function ensureDocumentsCanBeModified(SalesOrder $sale): void
+    {
+        if (in_array($sale->status, ['delivered', 'cancelled'], true)) {
+            throw ValidationException::withMessages([
+                'document' => 'Dokumen tidak dapat diubah setelah Sales Order selesai atau dibatalkan.',
+            ]);
+        }
+    }
+
     private function paymentCents(SalesOrder $sale, array $statuses): int
     {
         return (int) round((float) $sale->payments()->whereIn('status', $statuses)->sum('amount') * 100);
@@ -412,7 +446,9 @@ class SalesWorkflowController extends Controller
     private function authorizeSalesOrder(Request $request, SalesOrder $sale): void
     {
         abort_unless(
-            $request->user()->role === 'admin' || $sale->sales_person_id === $request->user()->id,
+            $request->user()->hasGlobalRoleScope()
+                || ($request->user()->isBranchAdmin() && (int) $sale->branch_id === (int) $request->user()->branch_id)
+                || ($request->user()->isSales() && (int) $sale->sales_person_id === (int) $request->user()->id),
             403,
         );
     }

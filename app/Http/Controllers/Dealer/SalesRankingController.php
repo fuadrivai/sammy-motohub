@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dealer;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\Role;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -20,6 +21,9 @@ class SalesRankingController extends Controller
             'end_date' => ['nullable', 'date'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
         ]);
+        if ($request->user()->isBranchAdmin()) {
+            $filters['branch_id'] = $request->user()->branch_id;
+        }
 
         $startDate = Carbon::parse($filters['start_date'] ?? today()->startOfMonth()->toDateString())->startOfDay();
         $endDate = Carbon::parse($filters['end_date'] ?? today()->toDateString())->endOfDay();
@@ -64,7 +68,7 @@ class SalesRankingController extends Controller
             ->leftJoinSub($leadCounts, 'lead_counts', 'lead_counts.sales_person_id', '=', 'users.id')
             ->leftJoinSub($salesOrderCounts, 'sales_order_counts', 'sales_order_counts.sales_person_id', '=', 'users.id')
             ->leftJoinSub($deliveredSales, 'sales_performance', 'sales_performance.sales_person_id', '=', 'users.id')
-            ->where('users.role', 'sales')
+            ->whereIn('users.role', Role::where('scope', Role::SCOPE_OWN)->select('slug'))
             ->when($filters['branch_id'] ?? null, fn (Builder $query, int $branchId) => $query->where('users.branch_id', $branchId))
             ->select([
                 'users.id',
@@ -83,7 +87,9 @@ class SalesRankingController extends Controller
 
         return view('dealer.sales.ranking.index', [
             'rankings' => $rankings,
-            'branches' => Branch::orderBy('name')->get(),
+            'branches' => $request->user()->isBranchAdmin()
+                ? Branch::whereKey($request->user()->branch_id)->get()
+                : Branch::orderBy('name')->get(),
             'branchId' => $filters['branch_id'] ?? '',
             'startDate' => $startDate->toDateString(),
             'endDate' => $endDate->toDateString(),
