@@ -72,6 +72,7 @@ class RoleManagementFeatureTest extends TestCase
     {
         $superadmin = User::factory()->create(['role' => User::ROLE_SUPERADMIN]);
         $targetManager = Permission::where('slug', 'sales.targets.manage')->firstOrFail();
+        $branchTargetManager = Permission::where('slug', 'sales.branch-targets.manage')->firstOrFail();
         $masterManager = Permission::where('slug', 'motorcycle-masters.manage')->firstOrFail();
 
         $this->actingAs($superadmin)
@@ -80,6 +81,16 @@ class RoleManagementFeatureTest extends TestCase
                 'name' => 'Target Manager',
                 'scope' => Role::SCOPE_BRANCH,
                 'permissions' => [$targetManager->id],
+            ])
+            ->assertRedirectToRoute('roles.create')
+            ->assertSessionHasErrors('permissions');
+
+        $this->actingAs($superadmin)
+            ->from(route('roles.create'))
+            ->post(route('roles.store'), [
+                'name' => 'Branch Target Manager',
+                'scope' => Role::SCOPE_GLOBAL,
+                'permissions' => [$branchTargetManager->id],
             ])
             ->assertRedirectToRoute('roles.create')
             ->assertSessionHasErrors('permissions');

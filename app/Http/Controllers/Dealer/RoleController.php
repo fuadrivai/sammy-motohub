@@ -142,6 +142,7 @@ class RoleController extends Controller
             'sales.orders.create' => 'sales.orders.view',
             'sales.workflow.manage' => 'sales.orders.view',
             'sales.targets.manage' => 'sales.performance.view',
+            'sales.branch-targets.manage' => 'sales.performance.view',
             'motorcycle-masters.manage' => 'motorcycle-masters.view',
         ];
 

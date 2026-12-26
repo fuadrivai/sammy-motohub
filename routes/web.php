@@ -106,6 +106,9 @@ Route::middleware('auth')->group(function () {
     Route::post('sales/targets', [SalesPerformanceController::class, 'store'])
         ->middleware('permission:sales.targets.manage')
         ->name('sales-targets.store');
+    Route::post('sales/branch-targets', [SalesPerformanceController::class, 'storeBranchTarget'])
+        ->middleware('permission:sales.branch-targets.manage')
+        ->name('sales-branch-targets.store');
 
     Route::get('sales/leads', [SalesLeadController::class, 'index'])
         ->middleware('permission:sales.leads.view')

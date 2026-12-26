@@ -188,6 +188,18 @@ class SalesModuleFeatureTest extends TestCase
         ]);
         $period = today()->format('Y-m');
 
+        $this->actingAs($fixture['admin'])
+            ->post(route('sales-branch-targets.store'), [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+                'target_units' => 1,
+                'target_revenue' => 10000000,
+            ])
+            ->assertRedirect(route('sales-performance.index', [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+            ]));
+
         $this->actingAs($branchAdmin)
             ->post(route('sales-targets.store'), [
                 'period' => $period,
@@ -197,7 +209,10 @@ class SalesModuleFeatureTest extends TestCase
                 'target_revenue' => 10000000,
                 'commission_per_unit' => 250000,
             ])
-            ->assertRedirect(route('sales-performance.index', ['period' => $period]));
+            ->assertRedirect(route('sales-performance.index', [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+            ]));
 
         $this->assertDatabaseHas('sales_targets', [
             'sales_person_id' => $fixture['salesPerson']->id,
@@ -245,6 +260,13 @@ class SalesModuleFeatureTest extends TestCase
         $this->actingAs($branchAdmin)
             ->get(route('sales-performance.index', ['period' => $period]))
             ->assertOk()
+            ->assertViewHas('branchSummary', function ($branchSummary): bool {
+                $row = $branchSummary->first();
+
+                return $row['target']->target_units === 1
+                    && $row['allocatedUnits'] === 1
+                    && $row['remainingUnits'] === 0;
+            })
             ->assertViewHas('performance', function ($performance): bool {
                 $row = $performance->first();
                 $this->assertSame(1, $row['deliveredUnits']);
@@ -253,6 +275,13 @@ class SalesModuleFeatureTest extends TestCase
 
                 return true;
             });
+
+        $this->actingAs($fixture['salesPerson'])
+            ->get(route('sales-performance.index', ['period' => $period]))
+            ->assertOk()
+            ->assertViewHas('branchSummary', fn ($branchSummary): bool => $branchSummary->isEmpty())
+            ->assertViewHas('performance', fn ($performance): bool => $performance->count() === 1)
+            ->assertDontSee('Target dan alokasi per cabang');
 
         $otherFixture = $this->createSalesOrderFixture(branchSuffix: 'TARGET-OTHER');
         $this->actingAs($branchAdmin)
@@ -265,6 +294,154 @@ class SalesModuleFeatureTest extends TestCase
                 'commission_per_unit' => 100000,
             ])
             ->assertSessionHasErrors('branch_id');
+    }
+
+    public function test_global_manager_sets_branch_target_and_branch_admin_allocates_within_quota(): void
+    {
+        $fixture = $this->createSalesOrderFixture(branchSuffix: 'BRANCH-TARGET');
+        $director = User::factory()->create(['role' => User::ROLE_DIRECTOR]);
+        $owner = User::factory()->create(['role' => User::ROLE_OWNER]);
+        $branchAdmin = User::factory()->create([
+            'role' => User::ROLE_BRANCH_ADMIN,
+            'branch_id' => $fixture['branch']->id,
+        ]);
+        $secondSalesPerson = $this->createSalesPerson($fixture['branch'], 'quota');
+        $period = today()->format('Y-m');
+
+        $this->actingAs($branchAdmin)
+            ->post(route('sales-targets.store'), [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+                'sales_person_id' => $fixture['salesPerson']->id,
+                'target_units' => 1,
+                'target_revenue' => 10000000,
+                'commission_per_unit' => 250000,
+            ])
+            ->assertSessionHasErrors('period');
+
+        $this->actingAs($director)
+            ->post(route('sales-branch-targets.store'), [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+                'target_units' => 2,
+                'target_revenue' => 20000000,
+            ])
+            ->assertRedirect(route('sales-performance.index', [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+            ]));
+
+        $this->assertDatabaseHas('branch_sales_targets', [
+            'branch_id' => $fixture['branch']->id,
+            'year' => (int) today()->format('Y'),
+            'month' => (int) today()->format('m'),
+            'target_units' => 2,
+            'target_revenue' => 20000000,
+            'created_by' => $director->id,
+        ]);
+
+        $this->actingAs($owner)
+            ->post(route('sales-branch-targets.store'), [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+                'target_units' => 2,
+                'target_revenue' => 20000000,
+            ])
+            ->assertRedirect(route('sales-performance.index', [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+            ]));
+
+        $this->actingAs($branchAdmin)
+            ->post(route('sales-targets.store'), [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+                'sales_person_id' => $fixture['salesPerson']->id,
+                'target_units' => 2,
+                'target_revenue' => 20000000,
+                'commission_per_unit' => 250000,
+            ])
+            ->assertRedirect(route('sales-performance.index', [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+            ]));
+
+        $this->actingAs($branchAdmin)
+            ->from(route('sales-performance.index', ['period' => $period]))
+            ->post(route('sales-targets.store'), [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+                'sales_person_id' => $secondSalesPerson->id,
+                'target_units' => 1,
+                'target_revenue' => 1,
+                'commission_per_unit' => 0,
+            ])
+            ->assertRedirect(route('sales-performance.index', ['period' => $period]))
+            ->assertSessionHasErrors(['target_units', 'target_revenue']);
+
+        $this->assertDatabaseMissing('sales_targets', [
+            'sales_person_id' => $secondSalesPerson->id,
+            'year' => (int) today()->format('Y'),
+            'month' => (int) today()->format('m'),
+        ]);
+
+        $this->actingAs($fixture['admin'])
+            ->post(route('sales-branch-targets.store'), [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+                'target_units' => 1,
+                'target_revenue' => 10000000,
+            ])
+            ->assertRedirect(route('sales-performance.index', [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+            ]));
+
+        $this->assertDatabaseHas('sales_targets', [
+            'sales_person_id' => $fixture['salesPerson']->id,
+            'branch_id' => $fixture['branch']->id,
+            'target_units' => 2,
+            'target_revenue' => 20000000,
+        ]);
+
+        $this->actingAs($branchAdmin)
+            ->get(route('sales-performance.index', ['period' => $period]))
+            ->assertOk()
+            ->assertViewHas('branchSummary', fn ($branchSummary): bool => $branchSummary->first()['overAllocated']);
+
+        $this->actingAs($branchAdmin)
+            ->post(route('sales-targets.store'), [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+                'sales_person_id' => $fixture['salesPerson']->id,
+                'target_units' => 1,
+                'target_revenue' => 10000000,
+                'commission_per_unit' => 250000,
+            ])
+            ->assertRedirect(route('sales-performance.index', [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+            ]));
+
+        $this->actingAs($fixture['admin'])
+            ->post(route('sales-targets.store'), [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+                'sales_person_id' => $fixture['salesPerson']->id,
+                'target_units' => 0,
+                'target_revenue' => 0,
+                'commission_per_unit' => 0,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($branchAdmin)
+            ->post(route('sales-branch-targets.store'), [
+                'period' => $period,
+                'branch_id' => $fixture['branch']->id,
+                'target_units' => 10,
+                'target_revenue' => 100000000,
+            ])
+            ->assertForbidden();
     }
 
     public function test_branch_admin_purchase_order_is_forced_to_own_branch_and_other_orders_are_hidden(): void
