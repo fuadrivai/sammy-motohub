@@ -5,6 +5,65 @@ const sidebarBackdrop = document.querySelector('#sidebar-backdrop');
 const sidebarCollapse = document.querySelector('#sidebar-collapse');
 const sidebarCollapseIcon = document.querySelector('#sidebar-collapse-icon');
 const appShell = document.querySelector('#app-shell');
+const submenuAnimations = new WeakMap();
+
+function animateSubmenu(details, summary) {
+    const panel = summary.nextElementSibling;
+    const opening = !details.open;
+
+    if (!panel || window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof panel.animate !== 'function') {
+        details.open = opening;
+
+        return;
+    }
+
+    if (submenuAnimations.has(details)) {
+        return;
+    }
+
+    let startHeight;
+    let endHeight;
+    let startOpacity;
+    let endOpacity;
+
+    if (opening) {
+        panel.style.height = '0px';
+        panel.style.overflow = 'hidden';
+        panel.style.opacity = '0';
+        details.open = true;
+        startHeight = 0;
+        endHeight = panel.scrollHeight;
+        startOpacity = 0;
+        endOpacity = 1;
+    } else {
+        startHeight = panel.getBoundingClientRect().height;
+        endHeight = 0;
+        startOpacity = 1;
+        endOpacity = 0;
+        panel.style.height = `${startHeight}px`;
+        panel.style.overflow = 'hidden';
+    }
+
+    const animation = panel.animate(
+        [
+            { height: `${startHeight}px`, opacity: startOpacity },
+            { height: `${endHeight}px`, opacity: endOpacity },
+        ],
+        { duration: 220, easing: 'ease-in-out' },
+    );
+
+    submenuAnimations.set(details, animation);
+    animation.onfinish = () => {
+        if (!opening) {
+            details.open = false;
+        }
+
+        panel.style.removeProperty('height');
+        panel.style.removeProperty('overflow');
+        panel.style.removeProperty('opacity');
+        submenuAnimations.delete(details);
+    };
+}
 
 function openMobileSidebar() {
     if (!sidebar || window.innerWidth >= 1024) {
@@ -56,3 +115,10 @@ window.addEventListener('resize', () => {
 });
 
 applyDesktopSidebarState(localStorage.getItem('sidebar-collapsed') === 'true');
+
+document.querySelectorAll('#sidebar nav details > summary').forEach((summary) => {
+    summary.addEventListener('click', (event) => {
+        event.preventDefault();
+        animateSubmenu(summary.parentElement, summary);
+    });
+});

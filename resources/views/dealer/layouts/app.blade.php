@@ -30,7 +30,7 @@
                 <p class="px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Menu Utama</p>
                 <div class="mt-3 space-y-1">
                     @if (auth()->user()->role === 'admin')
-                    <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'bg-orange-50 text-orange-600' : 'text-slate-600 hover:bg-slate-50' }} flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold">
+                    <a href="{{ route('dashboard') }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif class="{{ request()->routeIs('dashboard') ? 'bg-orange-50 text-orange-600' : 'text-slate-600 hover:bg-slate-50' }} flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
                         Dashboard
                     </a>
@@ -51,24 +51,24 @@
                             </a>
                         </div>
                     </details>
-                    <a href="{{ route('motorcycle-masters.index') }}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50">
+                    <a href="{{ route('motorcycle-masters.index') }}" @if(request()->routeIs('motorcycle-masters.index')) aria-current="page" @endif class="{{ request()->routeIs('motorcycle-masters.index') ? 'bg-orange-50 text-orange-600' : 'text-slate-600 hover:bg-slate-50' }} flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 4h16v16H4z"/><path d="M8 8h8v8H8z"/></svg>
                         Master Kendaraan
                     </a>
-                    <a href="{{ route('motorcycles.index') }}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50">
+                    <a href="{{ route('motorcycles.index') }}" @if(request()->routeIs('motorcycles.*')) aria-current="page" @endif class="{{ request()->routeIs('motorcycles.*') ? 'bg-orange-50 text-orange-600' : 'text-slate-600 hover:bg-slate-50' }} flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="5" cy="17" r="3"/><circle cx="19" cy="17" r="3"/><path d="M8 17h8l-4-6H8l3-4h4l3 4"/><path d="m8 17 3-6"/></svg>
                         Inventori Motor
                     </a>
-                    <a href="{{ route('purchasing.index') }}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50">
+                    <a href="{{ route('purchasing.index') }}" @if(request()->routeIs('purchasing.*')) aria-current="page" @endif class="{{ request()->routeIs('purchasing.*') ? 'bg-orange-50 text-orange-600' : 'text-slate-600 hover:bg-slate-50' }} flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3h18v18H3z"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>
                         Purchasing
                     </a>
                     @endif
-                    <a href="{{ route('sales-leads.index') }}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50">
+                    <a href="{{ route('sales-leads.index') }}" @if(request()->routeIs('sales-leads.*')) aria-current="page" @endif class="{{ request()->routeIs('sales-leads.*') ? 'bg-orange-50 text-orange-600' : 'text-slate-600 hover:bg-slate-50' }} flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="8" r="4"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M17 8h4M19 6v4"/></svg>
                         Leads Sales
                     </a>
-                    <a href="{{ route('sales.index') }}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50">
+                    <a href="{{ route('sales.index') }}" @if(request()->routeIs('sales.*')) aria-current="page" @endif class="{{ request()->routeIs('sales.*') ? 'bg-orange-50 text-orange-600' : 'text-slate-600 hover:bg-slate-50' }} flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3h18v18H3z"/><path d="M7 8h10M7 12h6M7 16h8"/></svg>
                         Penjualan
                     </a>
