@@ -60,6 +60,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:inventory.manage')->group(function () {
         Route::resource('motorcycles', MotorcycleController::class);
         Route::get('motorcycle-stock-summary', MotorcycleStockController::class)->name('motorcycle-stock-summary');
+        Route::get('motorcycle-fifo', [MotorcycleStockController::class, 'fifo'])->name('motorcycle-fifo');
     });
 
     Route::middleware('permission:stock-transfers.manage')->group(function () {

@@ -99,6 +99,23 @@ class MotorcycleImplement implements MotorcycleService
         return $query->map(fn ($row) => (array) $row)->all();
     }
 
+    public function fifoPaginate(array $filters = [], int $perPage = 20): LengthAwarePaginator
+    {
+        return Motorcycle::with(['motorcycleModel.brand', 'motorcycleVariant', 'location.branch'])
+            ->whereIn('stock_status', ['available', 'reserved'])
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('stock_status', $status))
+            ->when($filters['brand'] ?? null, fn ($query, $brand) => $query->whereHas('motorcycleModel.brand', fn ($brandQuery) => $brandQuery->whereKey($brand)))
+            ->when($filters['model'] ?? null, fn ($query, $model) => $query->where('motorcycle_model_id', $model))
+            ->when($filters['variant'] ?? null, fn ($query, $variant) => $query->where('motorcycle_variant_id', $variant))
+            ->when($filters['branch'] ?? null, fn ($query, $branch) => $query->whereHas('location', fn ($locationQuery) => $locationQuery->where('branch_id', $branch)))
+            ->when($filters['location'] ?? null, fn ($query, $location) => $query->where('current_location_id', $location))
+            ->orderByRaw('arrival_date IS NULL ASC')
+            ->orderBy('arrival_date')
+            ->orderBy('id')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
     public function formData(): array
     {
         return [

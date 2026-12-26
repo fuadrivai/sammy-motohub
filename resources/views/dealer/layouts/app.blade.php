@@ -142,8 +142,8 @@
                         </details>
                     @endif
                     @if ($currentUser->hasPermission('inventory.manage') || $currentUser->hasPermission('stock-transfers.manage'))
-                    <details class="group" @if(request()->routeIs('motorcycle-stock-summary', 'stock-transfers.*')) open @endif>
-                        <summary class="{{ request()->routeIs('motorcycle-stock-summary', 'stock-transfers.*') ? 'bg-orange-50 text-orange-600' : 'text-slate-600 hover:bg-slate-50' }} flex cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+                    <details class="group" @if(request()->routeIs('motorcycle-stock-summary', 'motorcycle-fifo', 'stock-transfers.*')) open @endif>
+                        <summary class="{{ request()->routeIs('motorcycle-stock-summary', 'motorcycle-fifo', 'stock-transfers.*') ? 'bg-orange-50 text-orange-600' : 'text-slate-600 hover:bg-slate-50' }} flex cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
                             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3h18v18H3z"/><path d="M7 15h3v3H7zM14 11h3v7h-3z"/></svg>
                             <span class="grow">Manajemen Stok</span>
                             <svg class="h-4 w-4 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m6 9 6 6 6-6"/></svg>
@@ -153,6 +153,10 @@
                             <a href="{{ route('motorcycle-stock-summary') }}" @if(request()->routeIs('motorcycle-stock-summary')) aria-current="page" @endif class="{{ request()->routeIs('motorcycle-stock-summary') ? 'bg-orange-50 text-orange-600' : 'text-slate-600 hover:bg-slate-50' }} flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3h18v18H3z"/><path d="M7 15h3v3H7zM14 11h3v7h-3z"/></svg>
                                 Ringkasan Stok
+                            </a>
+                            <a href="{{ route('motorcycle-fifo') }}" @if(request()->routeIs('motorcycle-fifo')) aria-current="page" @endif class="{{ request()->routeIs('motorcycle-fifo') ? 'bg-orange-50 text-orange-600' : 'text-slate-600 hover:bg-slate-50' }} flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5h16M4 12h12M4 19h8"/><path d="m17 16 3 3-3 3"/></svg>
+                                FIFO / Usia Stok
                             </a>
                             @endif
                             @if ($currentUser->hasPermission('stock-transfers.manage'))

@@ -13,6 +13,8 @@ interface MotorcycleService
 
     public function aggregatedStock(array $filters = []): array;
 
+    public function fifoPaginate(array $filters = [], int $perPage = 20): LengthAwarePaginator;
+
     public function formData(): array;
 
     public function create(array $data, ?int $createdBy = null): Motorcycle;
