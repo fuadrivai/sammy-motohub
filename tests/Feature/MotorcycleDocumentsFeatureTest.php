@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\Brand;
 use App\Models\Location;
 use App\Models\Motorcycle;
+use App\Models\MotorcycleImage;
 use App\Models\MotorcycleModel;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,6 +31,32 @@ class MotorcycleDocumentsFeatureTest extends TestCase
             ->assertSee('data-remove-document', false)
             ->assertSee('data-preview-image', false)
             ->assertSee('data-preview-pdf', false);
+    }
+
+    public function test_motorcycle_index_shows_primary_images_and_an_illustration_when_a_photo_is_missing(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create();
+        $location = $this->createLocation($this->createBranch('DOC-INDEX'));
+        $model = $this->createMotorcycleModel();
+        $motorcycleWithImage = $this->createMotorcycle($model, $location, '02');
+        $motorcycleWithoutImage = $this->createMotorcycle($model, $location, '03');
+        $imagePath = 'motorcycles/'.$motorcycleWithImage->id.'/demo.jpg';
+        Storage::disk('public')->put($imagePath, 'demo image');
+        MotorcycleImage::create([
+            'motorcycle_id' => $motorcycleWithImage->id,
+            'disk' => 'public',
+            'path' => $imagePath,
+            'is_primary' => true,
+            'sort_order' => 0,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('motorcycles.index'))
+            ->assertOk()
+            ->assertSee(asset('storage/'.$imagePath), false)
+            ->assertSee(asset('images/motorcycle-placeholder.svg'), false)
+            ->assertDontSee('Belum ada gambar');
     }
 
     public function test_motorcycle_can_be_created_with_private_documents_that_can_be_previewed_and_deleted(): void
@@ -274,13 +301,16 @@ class MotorcycleDocumentsFeatureTest extends TestCase
         ]);
     }
 
-    private function createMotorcycle(MotorcycleModel $model, Location $location): Motorcycle
-    {
+    private function createMotorcycle(
+        MotorcycleModel $model,
+        Location $location,
+        string $suffix = '02',
+    ): Motorcycle {
         return Motorcycle::create([
-            'stock_code' => 'DOC-UNIT-02',
+            'stock_code' => 'DOC-UNIT-'.$suffix,
             'motorcycle_model_id' => $model->id,
-            'engine_number' => 'DOC-ENGINE-02',
-            'chassis_number' => 'DOC-CHASSIS-02',
+            'engine_number' => 'DOC-ENGINE-'.$suffix,
+            'chassis_number' => 'DOC-CHASSIS-'.$suffix,
             'production_year' => 2025,
             'arrival_date' => '2026-12-01',
             'condition' => 'new',

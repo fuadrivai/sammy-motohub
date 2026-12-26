@@ -16,14 +16,13 @@
                 <form method="GET" action="{{ route('dashboard') }}" class="flex items-end gap-2">
                     <label class="text-sm font-medium text-slate-600">
                         Filter cabang
-                        <select name="branch_id" class="mt-1 h-10 min-w-48 rounded-lg border border-slate-200 bg-white px-3 text-sm">
+                        <select name="branch_id" onchange="this.form.requestSubmit()" class="mt-1 h-10 min-w-48 rounded-lg border border-slate-200 bg-white px-3 text-sm">
                             <option value="">Semua cabang</option>
                             @foreach ($branches as $branch)
                                 <option value="{{ $branch->id }}" @selected((string) $branchId === (string) $branch->id)>{{ $branch->name }}</option>
                             @endforeach
                         </select>
                     </label>
-                    <button class="h-10 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-700">Terapkan</button>
                 </form>
             @endif
             @if (auth()->user()->hasPermission('inventory.manage'))

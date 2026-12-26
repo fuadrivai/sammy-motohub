@@ -46,13 +46,13 @@
 
     <div class="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         @forelse ($motorcycles as $motorcycle)
-            @php($primaryImage = $motorcycle->images()->orderBy('sort_order')->first())
+            @php($primaryImage = $motorcycle->images->firstWhere('is_primary', true) ?? $motorcycle->images->first())
             <article class="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm">
                 <a href="{{ route('motorcycles.show', $motorcycle) }}" class="block aspect-[4/3] overflow-hidden bg-slate-100">
                     @if ($primaryImage)
                         <img class="h-full w-full object-cover transition duration-300 hover:scale-105" src="{{ asset('storage/'.$primaryImage->path) }}" alt="{{ $motorcycle->motorcycleModel->name }}">
                     @else
-                        <div class="grid h-full place-items-center text-sm text-slate-400">Belum ada gambar</div>
+                        <img class="h-full w-full object-cover" src="{{ asset('images/motorcycle-placeholder.svg') }}" alt="Ilustrasi motor; foto belum diunggah">
                     @endif
                 </a>
                 <div class="p-4">
