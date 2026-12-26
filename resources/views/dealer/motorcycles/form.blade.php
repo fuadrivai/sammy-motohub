@@ -54,8 +54,8 @@
                 @foreach ($colors as $color)<option value="{{ $color->id }}" @selected(old('motorcycle_color_id', $motorcycle->motorcycle_color_id) == $color->id)>{{ $color->name }}</option>@endforeach
             </select>
         </label>
-        <label>Nomor Mesin<input class="mt-1 w-full rounded border p-2" name="engine_number" value="{{ old('engine_number', $motorcycle->engine_number) }}" required></label>
-        <label>Nomor Rangka<input class="mt-1 w-full rounded border p-2" name="chassis_number" value="{{ old('chassis_number', $motorcycle->chassis_number) }}" required></label>
+        <label>Nomor Mesin<input class="mt-1 w-full rounded border p-2" name="engine_number" value="{{ old('engine_number', $motorcycle->engine_number ?? request('engine_number')) }}" required></label>
+        <label>Nomor Rangka<input class="mt-1 w-full rounded border p-2" name="chassis_number" value="{{ old('chassis_number', $motorcycle->chassis_number ?? request('chassis_number')) }}" required></label>
         <label>Tahun Produksi<input class="mt-1 w-full rounded border p-2" type="number" name="production_year" value="{{ old('production_year', $motorcycle->production_year) }}"></label>
         <label>Tanggal Barang Datang<input class="mt-1 w-full rounded border p-2" type="date" name="arrival_date" value="{{ old('arrival_date', optional($motorcycle->arrival_date)->format('Y-m-d')) }}" @if(! $motorcycle->exists) required @endif></label>
         <label>Warna Teks (opsional)<input class="mt-1 w-full rounded border p-2" name="color" value="{{ old('color', $motorcycle->color) }}"></label>
@@ -67,8 +67,105 @@
         <label>Catatan<textarea class="mt-1 w-full rounded border p-2" name="notes">{{ old('notes', $motorcycle->notes) }}</textarea></label>
         <label>Deskripsi Produk<textarea class="mt-1 w-full rounded border p-2" name="description">{{ old('description', $motorcycle->description) }}</textarea></label>
     </div>
+    <section class="mt-8 rounded-xl border border-slate-100 p-4 sm:p-6">
+        <div>
+            <h2 class="text-lg font-semibold">Dokumen Kendaraan (Opsional)</h2>
+            <p class="mt-1 text-sm text-slate-500">STNK dan BPKB dapat berupa JPEG, JPG, PNG, atau PDF. Maksimal 5 MB per file.</p>
+        </div>
+        <div class="mt-4 grid gap-4 md:grid-cols-2">
+            @foreach ([
+                ['type' => 'stnk', 'label' => 'STNK', 'field' => 'stnk_file', 'path' => $motorcycle->stnk_path],
+                ['type' => 'bpkb', 'label' => 'BPKB', 'field' => 'bpkb_file', 'path' => $motorcycle->bpkb_path],
+            ] as $document)
+                <div class="rounded-lg border border-slate-200 p-4" data-document-upload>
+                    <label for="motorcycle-document-{{ $document['type'] }}" class="block cursor-pointer rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center text-sm font-semibold text-slate-600 hover:border-orange-400 hover:bg-orange-50">
+                        <span>Pilih file {{ $document['label'] }}</span>
+                        <input
+                            id="motorcycle-document-{{ $document['type'] }}"
+                            class="sr-only"
+                            type="file"
+                            name="{{ $document['field'] }}"
+                            accept="image/jpeg,image/png,application/pdf"
+                        >
+                    </label>
+                    <div class="mt-3 hidden overflow-hidden rounded-lg border border-slate-200" data-preview-container>
+                        <img class="hidden max-h-64 w-full object-contain" data-preview-image alt="Preview {{ $document['label'] }}">
+                        <iframe class="hidden h-64 w-full" data-preview-pdf title="Preview {{ $document['label'] }}"></iframe>
+                        <p class="border-t border-slate-100 px-3 py-2 text-xs text-slate-500" data-preview-name></p>
+                    </div>
+                    <button type="button" class="mt-2 hidden rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50" data-remove-document>
+                        Hapus file yang dipilih
+                    </button>
+                    @if ($motorcycle->exists && $document['path'])
+                        <a
+                            class="mt-3 inline-flex rounded-lg border border-orange-200 px-3 py-2 text-xs font-semibold text-orange-600 hover:bg-orange-50"
+                            href="{{ route('motorcycles.documents.preview', [$motorcycle, $document['type']]) }}"
+                            target="_blank"
+                            rel="noopener"
+                        >
+                            Preview {{ $document['label'] }} tersimpan
+                        </a>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    </section>
     <div class="mt-6 flex gap-3"><button class="rounded bg-blue-700 px-4 py-2 text-white" type="submit">Simpan</button><a class="rounded border px-4 py-2" href="{{ route('motorcycles.index') }}">Batal</a></div>
 </form>
+
+@push('scripts')
+    <script>
+        document.querySelectorAll('[data-document-upload]').forEach((container) => {
+            const input = container.querySelector('input[type="file"]');
+            const previewContainer = container.querySelector('[data-preview-container]');
+            const imagePreview = container.querySelector('[data-preview-image]');
+            const pdfPreview = container.querySelector('[data-preview-pdf]');
+            const fileName = container.querySelector('[data-preview-name]');
+            const removeButton = container.querySelector('[data-remove-document]');
+            let previewUrl = null;
+
+            const clearPreview = () => {
+                if (previewUrl) {
+                    URL.revokeObjectURL(previewUrl);
+                    previewUrl = null;
+                }
+
+                imagePreview.removeAttribute('src');
+                imagePreview.classList.add('hidden');
+                pdfPreview.src = 'about:blank';
+                pdfPreview.classList.add('hidden');
+                previewContainer.classList.add('hidden');
+                fileName.textContent = '';
+                removeButton.classList.add('hidden');
+            };
+
+            input.addEventListener('change', () => {
+                clearPreview();
+                const file = input.files && input.files[0];
+                if (! file) {
+                    return;
+                }
+
+                previewUrl = URL.createObjectURL(file);
+                fileName.textContent = file.name;
+                previewContainer.classList.remove('hidden');
+                if (file.type === 'application/pdf') {
+                    pdfPreview.src = previewUrl;
+                    pdfPreview.classList.remove('hidden');
+                } else if (file.type.startsWith('image/')) {
+                    imagePreview.src = previewUrl;
+                    imagePreview.classList.remove('hidden');
+                }
+                removeButton.classList.remove('hidden');
+            });
+
+            removeButton.addEventListener('click', () => {
+                input.value = '';
+                clearPreview();
+            });
+        });
+    </script>
+@endpush
 
 @if (! $motorcycle->exists)
     <script>

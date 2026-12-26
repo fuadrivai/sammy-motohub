@@ -4,6 +4,7 @@ namespace App\Services\implement;
 
 use App\Models\Location;
 use App\Models\Motorcycle;
+use App\Models\MotorcycleAcquisition;
 use App\Models\MotorcycleColor;
 use App\Models\MotorcycleModel;
 use App\Models\MotorcycleVariant;
@@ -129,6 +130,16 @@ class MotorcycleImplement implements MotorcycleService
     public function create(array $data, ?int $createdBy = null): Motorcycle
     {
         $motorcycle = Motorcycle::create($data);
+        MotorcycleAcquisition::create([
+            'motorcycle_id' => $motorcycle->id,
+            'acquisition_type' => 'initial',
+            'acquired_at' => $motorcycle->arrival_date,
+            'purchase_cost' => $motorcycle->purchase_cost,
+            'condition' => $motorcycle->condition,
+            'location_id' => $motorcycle->current_location_id,
+            'notes' => $motorcycle->notes,
+            'created_by' => $createdBy,
+        ]);
         StockMovement::create([
             'motorcycle_id' => $motorcycle->id,
             'movement_type' => 'registration',
@@ -142,7 +153,17 @@ class MotorcycleImplement implements MotorcycleService
 
     public function findForDetail(Motorcycle $motorcycle): Motorcycle
     {
-        return $motorcycle->load(['motorcycleModel.brand', 'motorcycleVariant', 'motorcycleColor', 'location.branch', 'movements.fromLocation.branch', 'movements.toLocation.branch', 'images']);
+        return $motorcycle->load([
+            'motorcycleModel.brand',
+            'motorcycleVariant',
+            'motorcycleColor',
+            'location.branch',
+            'movements.fromLocation.branch',
+            'movements.toLocation.branch',
+            'images',
+            'acquisitions.location.branch',
+            'acquisitions.createdBy',
+        ]);
     }
 
     public function update(Motorcycle $motorcycle, array $data): Motorcycle

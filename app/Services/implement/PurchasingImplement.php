@@ -5,6 +5,7 @@ namespace App\Services\implement;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
 use App\Models\Motorcycle;
+use App\Models\MotorcycleAcquisition;
 use App\Models\PurchaseOrder;
 use App\Models\StockMovement;
 use App\Services\PurchasingService;
@@ -105,6 +106,16 @@ class PurchasingImplement implements PurchasingService
                 ]);
 
                 $receiptItem->update(['motorcycle_id' => $motorcycle->id]);
+                MotorcycleAcquisition::create([
+                    'motorcycle_id' => $motorcycle->id,
+                    'acquisition_type' => 'purchase',
+                    'acquired_at' => $receipt->receipt_date,
+                    'purchase_cost' => $poItem->unit_price,
+                    'condition' => 'new',
+                    'location_id' => $receipt->location_id,
+                    'notes' => 'Penerimaan barang '.$receipt->receipt_number.'.',
+                    'created_by' => $receipt->received_by,
+                ]);
                 StockMovement::create([
                     'motorcycle_id' => $motorcycle->id,
                     'movement_type' => 'purchase_receipt',

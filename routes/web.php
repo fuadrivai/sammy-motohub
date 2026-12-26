@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Dealer\BranchController;
 use App\Http\Controllers\Dealer\BrandController;
 use App\Http\Controllers\Dealer\LocationController;
+use App\Http\Controllers\Dealer\MotorcycleBuybackController;
 use App\Http\Controllers\Dealer\MotorcycleColorController;
 use App\Http\Controllers\Dealer\MotorcycleController;
 use App\Http\Controllers\Dealer\MotorcycleMasterController;
@@ -58,6 +59,16 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('permission:inventory.manage')->group(function () {
+        Route::get('motorcycle-buybacks/create', [MotorcycleBuybackController::class, 'create'])
+            ->name('motorcycle-buybacks.create');
+        Route::post('motorcycle-buybacks/lookup', [MotorcycleBuybackController::class, 'lookup'])
+            ->name('motorcycle-buybacks.lookup');
+        Route::post('motorcycle-buybacks', [MotorcycleBuybackController::class, 'store'])
+            ->name('motorcycle-buybacks.store');
+        Route::get('motorcycles/{motorcycle}/documents/{documentType}', [MotorcycleController::class, 'previewDocument'])
+            ->name('motorcycles.documents.preview');
+        Route::delete('motorcycles/{motorcycle}/documents/{documentType}', [MotorcycleController::class, 'destroyDocument'])
+            ->name('motorcycles.documents.destroy');
         Route::resource('motorcycles', MotorcycleController::class);
         Route::get('motorcycle-stock-summary', MotorcycleStockController::class)->name('motorcycle-stock-summary');
         Route::get('motorcycle-fifo', [MotorcycleStockController::class, 'fifo'])->name('motorcycle-fifo');

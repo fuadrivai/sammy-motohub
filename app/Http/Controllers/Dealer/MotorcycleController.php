@@ -10,8 +10,12 @@ use App\Models\Motorcycle;
 use App\Models\MotorcycleModel;
 use App\Models\MotorcycleVariant;
 use App\Services\MotorcycleService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MotorcycleController extends Controller
 {
@@ -19,6 +23,22 @@ class MotorcycleController extends Controller
      * @var list<int>
      */
     private const PER_PAGE_OPTIONS = [5, 10, 15, 20, 100, 200];
+
+    /**
+     * @var array<string, string>
+     */
+    private const DOCUMENT_PATH_ATTRIBUTES = [
+        'stnk' => 'stnk_path',
+        'bpkb' => 'bpkb_path',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    private const DOCUMENT_LABELS = [
+        'stnk' => 'STNK',
+        'bpkb' => 'BPKB',
+    ];
 
     public function __construct(private readonly MotorcycleService $motorcycleService) {}
 
@@ -100,9 +120,11 @@ class MotorcycleController extends Controller
             'description' => ['nullable', 'string'],
             'images' => ['required', 'array', 'min:1', 'max:5'],
             'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-        ]);
+            ...$this->documentUploadRules(),
+        ], $this->documentUploadMessages());
 
         $images = $validated['images'];
+        $documents = $this->extractDocumentFiles($validated);
         unset($validated['images']);
 
         $motorcycle = $this->motorcycleService->create($validated, $user->id);
@@ -115,6 +137,7 @@ class MotorcycleController extends Controller
                 'sort_order' => $index,
             ]);
         }
+        $this->storeDocuments($motorcycle, $documents);
 
         return redirect()->route('motorcycles.show', $motorcycle)
             ->with('success', 'Unit motor berhasil didaftarkan.');
@@ -175,9 +198,12 @@ class MotorcycleController extends Controller
             'selling_price' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string'],
             'description' => ['nullable', 'string'],
-        ]);
+            ...$this->documentUploadRules(),
+        ], $this->documentUploadMessages());
 
+        $documents = $this->extractDocumentFiles($validated);
         $motorcycle = $this->motorcycleService->update($motorcycle, $validated);
+        $this->storeDocuments($motorcycle, $documents);
 
         return redirect()->route('motorcycles.show', $motorcycle)
             ->with('success', 'Data unit motor berhasil diperbarui.');
@@ -190,6 +216,166 @@ class MotorcycleController extends Controller
 
         return redirect()->route('motorcycles.index')
             ->with('success', 'Unit motor berhasil dihapus.');
+    }
+
+    public function previewDocument(Request $request, Motorcycle $motorcycle, string $documentType): StreamedResponse
+    {
+        $this->authorizeMotorcycle($request, $motorcycle);
+        $filePath = $this->documentPath($motorcycle, $documentType);
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($filePath), 404);
+
+        $mimeType = $disk->mimeType($filePath);
+        abort_unless(in_array($mimeType, ['application/pdf', 'image/jpeg', 'image/png'], true), 415);
+
+        return $disk->response(
+            $filePath,
+            basename($filePath),
+            [
+                'Content-Type' => $mimeType,
+                'X-Content-Type-Options' => 'nosniff',
+                'Cache-Control' => 'private, no-store',
+            ],
+        );
+    }
+
+    public function destroyDocument(Request $request, Motorcycle $motorcycle, string $documentType): RedirectResponse
+    {
+        $this->authorizeMotorcycle($request, $motorcycle);
+        $attribute = $this->documentPathAttribute($documentType);
+        $filePath = $this->documentPath($motorcycle, $documentType);
+        $disk = Storage::disk('local');
+        if ($disk->exists($filePath) && ! $disk->delete($filePath)) {
+            throw new \RuntimeException('Dokumen gagal dihapus. Silakan coba kembali.');
+        }
+
+        $motorcycle->setAttribute($attribute, null);
+        if (! $motorcycle->save()) {
+            throw new \RuntimeException('Data dokumen gagal diperbarui. Silakan coba kembali.');
+        }
+
+        return back()->with('success', 'Dokumen '.self::DOCUMENT_LABELS[$documentType].' berhasil dihapus.');
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    private function documentUploadRules(): array
+    {
+        return [
+            'stnk_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'bpkb_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function documentUploadMessages(): array
+    {
+        return [
+            'stnk_file.mimes' => 'STNK harus berformat JPEG, JPG, PNG, atau PDF.',
+            'bpkb_file.mimes' => 'BPKB harus berformat JPEG, JPG, PNG, atau PDF.',
+            'stnk_file.max' => 'Ukuran file STNK maksimal 5 MB.',
+            'bpkb_file.max' => 'Ukuran file BPKB maksimal 5 MB.',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, UploadedFile|null>
+     */
+    private function extractDocumentFiles(array &$validated): array
+    {
+        $documents = [
+            'stnk' => $validated['stnk_file'] ?? null,
+            'bpkb' => $validated['bpkb_file'] ?? null,
+        ];
+
+        unset($validated['stnk_file'], $validated['bpkb_file']);
+
+        return $documents;
+    }
+
+    /**
+     * @param  array<string, UploadedFile|null>  $documents
+     */
+    private function storeDocuments(Motorcycle $motorcycle, array $documents): void
+    {
+        $disk = Storage::disk('local');
+        $storedPaths = [];
+        $previousPaths = [];
+        $newPaths = [];
+
+        foreach (self::DOCUMENT_PATH_ATTRIBUTES as $documentType => $attribute) {
+            $file = $documents[$documentType] ?? null;
+            if (! $file) {
+                continue;
+            }
+
+            $previousPath = $motorcycle->getAttribute($attribute);
+            if ($previousPath !== null) {
+                $this->documentPath($motorcycle, $documentType);
+                $previousPaths[] = $previousPath;
+            }
+
+            $filePath = $file->store('motorcycles/'.$motorcycle->id.'/documents', 'local');
+            if (! is_string($filePath) || $filePath === '') {
+                if ($storedPaths !== [] && ! $disk->delete($storedPaths)) {
+                    throw new \RuntimeException('Dokumen gagal disimpan dan file sementara gagal dibersihkan.');
+                }
+
+                throw new \RuntimeException('Dokumen gagal disimpan. Silakan coba kembali.');
+            }
+
+            $motorcycle->setAttribute($attribute, $filePath);
+            $storedPaths[] = $filePath;
+            $newPaths[] = $filePath;
+        }
+
+        if ($newPaths === []) {
+            return;
+        }
+
+        if (! $motorcycle->save()) {
+            if (! $disk->delete($storedPaths)) {
+                throw new \RuntimeException('Dokumen gagal dikaitkan ke unit motor dan file sementara gagal dibersihkan.');
+            }
+
+            throw new \RuntimeException('Dokumen gagal dikaitkan ke unit motor. Silakan coba kembali.');
+        }
+
+        foreach ($previousPaths as $previousPath) {
+            if ($disk->exists($previousPath) && ! $disk->delete($previousPath)) {
+                throw new \RuntimeException('Dokumen lama gagal dihapus setelah penggantian.');
+            }
+        }
+    }
+
+    private function documentPathAttribute(string $documentType): string
+    {
+        $attribute = self::DOCUMENT_PATH_ATTRIBUTES[$documentType] ?? null;
+        abort_unless(is_string($attribute), 404);
+
+        return $attribute;
+    }
+
+    private function documentPath(Motorcycle $motorcycle, string $documentType): string
+    {
+        $attribute = $this->documentPathAttribute($documentType);
+        $filePath = $motorcycle->getAttribute($attribute);
+        $directory = 'motorcycles/'.$motorcycle->id.'/documents/';
+        $filename = is_string($filePath) ? substr($filePath, strlen($directory)) : '';
+
+        abort_unless(
+            $filename !== ''
+                && ! str_contains($filename, '/')
+                && ! str_contains($filename, '\\')
+                && $filePath === $directory.$filename,
+            404,
+        );
+
+        return $filePath;
     }
 
     private function authorizeMotorcycle(Request $request, Motorcycle $motorcycle): void

@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\Brand;
 use App\Models\Location;
 use App\Models\Motorcycle;
+use App\Models\MotorcycleAcquisition;
 use App\Models\MotorcycleColor;
 use App\Models\MotorcycleModel;
 use App\Models\MotorcycleVariant;
@@ -87,7 +88,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($units as $index => [$stockCode, $model, $variant, $year, $location, $color]) {
-            Motorcycle::updateOrCreate(
+            $motorcycle = Motorcycle::updateOrCreate(
                 ['stock_code' => $stockCode],
                 [
                     'motorcycle_model_id' => $model->id,
@@ -105,6 +106,19 @@ class DatabaseSeeder extends Seeder
                     'selling_price' => null,
                     'notes' => 'Data simulasi '.($index + 1),
                     'description' => 'Unit simulasi '.$stockCode,
+                ],
+            );
+            MotorcycleAcquisition::firstOrCreate(
+                [
+                    'motorcycle_id' => $motorcycle->id,
+                    'acquisition_type' => 'initial',
+                ],
+                [
+                    'acquired_at' => $motorcycle->arrival_date,
+                    'purchase_cost' => $motorcycle->purchase_cost,
+                    'condition' => $motorcycle->condition,
+                    'location_id' => $motorcycle->current_location_id,
+                    'notes' => $motorcycle->notes,
                 ],
             );
         }

@@ -4,5 +4,5 @@ namespace App\Services;
 
 interface DashboardService
 {
-    public function summary(): array;
+    public function summary(?int $branchId = null): array;
 }

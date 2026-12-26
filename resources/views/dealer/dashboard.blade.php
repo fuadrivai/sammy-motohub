@@ -3,125 +3,200 @@
 @section('title', 'Dashboard - Sammy MotoHub')
 
 @section('content')
-    <div class="flex flex-wrap items-end justify-between gap-4">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <p class="text-sm text-slate-500">Ringkasan operasional dealer</p>
             <h1 class="mt-1 text-2xl font-bold text-slate-900">Dashboard</h1>
+            <p class="mt-1 text-sm text-slate-500">
+                {{ $selectedBranchName ?? 'Semua cabang' }} &middot; Bulan {{ $monthLabel }}
+            </p>
         </div>
-        @if (auth()->user()->hasPermission('inventory.manage'))
-            <a href="{{ route('motorcycles.create') }}" class="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-orange-600">
-                + Tambah Unit
-            </a>
-        @endif
+        <div class="flex flex-wrap items-end gap-3">
+            @if ($canFilterBranches)
+                <form method="GET" action="{{ route('dashboard') }}" class="flex items-end gap-2">
+                    <label class="text-sm font-medium text-slate-600">
+                        Filter cabang
+                        <select name="branch_id" class="mt-1 h-10 min-w-48 rounded-lg border border-slate-200 bg-white px-3 text-sm">
+                            <option value="">Semua cabang</option>
+                            @foreach ($branches as $branch)
+                                <option value="{{ $branch->id }}" @selected((string) $branchId === (string) $branch->id)>{{ $branch->name }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <button class="h-10 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-700">Terapkan</button>
+                </form>
+            @endif
+            @if (auth()->user()->hasPermission('inventory.manage'))
+                <a href="{{ route('motorcycles.create') }}" class="inline-flex h-10 items-center rounded-lg bg-orange-500 px-4 text-sm font-semibold text-white shadow-sm hover:bg-orange-600">
+                    + Tambah Unit
+                </a>
+            @endif
+        </div>
     </div>
 
     <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
-            <div class="flex items-center justify-between">
-                <div class="grid h-11 w-11 place-items-center rounded-lg bg-orange-50 text-orange-500">
-                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="5" cy="17" r="3"/><circle cx="19" cy="17" r="3"/><path d="M8 17h8l-4-6H8l3-4h4l3 4"/><path d="m8 17 3-6"/></svg>
-                </div>
-                <span class="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-600">Aktif</span>
-            </div>
-            <p class="mt-5 text-sm text-slate-500">Total Unit</p>
-            <p class="mt-1 text-3xl font-bold">{{ number_format($motorcycles) }}</p>
-        </div>
-        <div class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
-            <div class="flex items-center justify-between">
-                <div class="grid h-11 w-11 place-items-center rounded-lg bg-emerald-50 text-emerald-500">
-                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6 9 17l-5-5"/></svg>
-                </div>
-            </div>
-            <p class="mt-5 text-sm text-slate-500">Unit Tersedia</p>
-            <p class="mt-1 text-3xl font-bold">{{ number_format($availableMotorcycles) }}</p>
-        </div>
-        <div class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
-            <div class="flex items-center justify-between">
-                <div class="grid h-11 w-11 place-items-center rounded-lg bg-blue-50 text-blue-500">
-                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8"/></svg>
-                </div>
-            </div>
-            <p class="mt-5 text-sm text-slate-500">Cabang Aktif</p>
-            <p class="mt-1 text-3xl font-bold">{{ number_format($branches) }}</p>
-        </div>
-        <div class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
-            <div class="flex items-center justify-between">
-                <div class="grid h-11 w-11 place-items-center rounded-lg bg-violet-50 text-violet-500">
-                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3h18v18H3z"/><path d="M7 15h3v3H7zM14 11h3v7h-3z"/></svg>
-                </div>
-            </div>
-            <p class="mt-5 text-sm text-slate-500">Lokasi Aktif</p>
-            <p class="mt-1 text-3xl font-bold">{{ number_format($locations) }}</p>
-        </div>
+        <article class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-slate-500">Terjual bulan ini</p>
+            <p class="mt-3 text-3xl font-bold text-slate-900">{{ number_format($salesUnits) }} <span class="text-base font-medium text-slate-500">unit</span></p>
+            <p class="mt-2 text-xs text-slate-400">Berdasarkan serah-terima selesai</p>
+        </article>
+        <article class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-slate-500">Omzet bulan ini</p>
+            <p class="mt-3 text-2xl font-bold text-slate-900">Rp {{ number_format($salesRevenue, 0, ',', '.') }}</p>
+            <p class="mt-2 text-xs text-slate-400">Dari penjualan yang sudah diserahkan</p>
+        </article>
+        <article class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-slate-500">Stok aktif</p>
+            <p class="mt-3 text-3xl font-bold text-slate-900">{{ number_format($inventorySummary['total']) }} <span class="text-base font-medium text-slate-500">unit</span></p>
+            <p class="mt-2 text-xs text-slate-400">Tersedia, dipesan, dan dalam perjalanan</p>
+        </article>
+        <article class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-slate-500">Target cabang</p>
+            <p class="mt-3 text-3xl font-bold text-slate-900">{{ number_format($targetUnits) }} <span class="text-base font-medium text-slate-500">unit</span></p>
+            <p class="mt-2 text-xs text-slate-400">
+                @if ($hasTargets)
+                    {{ number_format($targetUnitsProgress ?? 0, 1, ',', '.') }}% tercapai &middot; Rp {{ number_format($targetRevenue, 0, ',', '.') }}
+                @else
+                    Belum ada target untuk bulan ini
+                @endif
+            </p>
+        </article>
     </div>
 
-    <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.7fr)]">
-        <section class="rounded-xl border border-slate-100 bg-white shadow-sm">
-            <div class="flex items-center justify-between border-b border-slate-100 p-5">
+    <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(320px,.7fr)]">
+        <section class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
+            <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h2 class="font-bold">Pergerakan Stok</h2>
-                    <p class="mt-1 text-xs text-slate-400">Ringkasan 7 hari terakhir</p>
+                    <h2 class="font-bold text-slate-900">Pencapaian target</h2>
+                    <p class="mt-1 text-sm text-slate-500">Realisasi penjualan bulan {{ $monthLabel }}</p>
                 </div>
-                <button class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-500">7 Hari</button>
+                @if ($hasTargets)
+                    <span class="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">Target bulan berjalan</span>
+                @endif
             </div>
-            <div class="grid h-72 grid-cols-7 items-end gap-3 px-5 pb-6 pt-8" aria-label="Grafik pergerakan stok">
-                @foreach ([42,68,51,78,64,88,72] as $index => $height)
-                    <div class="flex h-full flex-col justify-end gap-2">
-                        <div class="w-full rounded-t-md bg-orange-400" style="height: {{ $height }}%"></div>
-                        <span class="text-center text-[10px] text-slate-400">{{ ['Sen','Sel','Rab','Kam','Jum','Sab','Min'][$index] }}</span>
+            @if ($hasTargets)
+                <div class="mt-6 grid gap-5 sm:grid-cols-2">
+                    <div>
+                        <div class="flex justify-between gap-3 text-sm">
+                            <span class="text-slate-500">Unit</span>
+                            <strong class="text-slate-900">{{ number_format($salesUnits) }} / {{ number_format($targetUnits) }}</strong>
+                        </div>
+                        <div class="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                            <div class="h-full rounded-full bg-orange-500" style="width: {{ min($targetUnitsProgress ?? 0, 100) }}%"></div>
+                        </div>
+                        <p class="mt-2 text-xs text-slate-500">{{ number_format($targetUnitsProgress ?? 0, 1, ',', '.') }}% tercapai</p>
                     </div>
-                @endforeach
-            </div>
+                    <div>
+                        <div class="flex justify-between gap-3 text-sm">
+                            <span class="text-slate-500">Omzet</span>
+                            <strong class="text-right text-slate-900">Rp {{ number_format($salesRevenue, 0, ',', '.') }} / Rp {{ number_format($targetRevenue, 0, ',', '.') }}</strong>
+                        </div>
+                        <div class="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                            <div class="h-full rounded-full bg-emerald-500" style="width: {{ min($targetRevenueProgress ?? 0, 100) }}%"></div>
+                        </div>
+                        <p class="mt-2 text-xs text-slate-500">{{ number_format($targetRevenueProgress ?? 0, 1, ',', '.') }}% tercapai</p>
+                    </div>
+                </div>
+
+                @if ($canFilterBranches && $branchId === null)
+                    <div class="mt-6 overflow-x-auto">
+                        <table class="w-full min-w-[560px] text-left text-sm">
+                            <thead class="border-y border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+                                <tr>
+                                    <th class="py-3 pr-4 font-semibold">Cabang</th>
+                                    <th class="px-4 py-3 font-semibold">Unit</th>
+                                    <th class="px-4 py-3 font-semibold">Omzet</th>
+                                    <th class="py-3 pl-4 text-right font-semibold">Progres Unit</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($branchTargets as $row)
+                                    <tr class="border-b border-slate-50 last:border-0">
+                                        <td class="py-3 pr-4 font-semibold text-slate-800">{{ $row['branch']->name }}</td>
+                                        <td class="px-4 py-3 text-slate-600">
+                                            {{ number_format($row['salesUnits']) }} / {{ $row['hasTarget'] ? number_format($row['targetUnits']) : '-' }}
+                                        </td>
+                                        <td class="px-4 py-3 text-slate-600">
+                                            Rp {{ number_format($row['salesRevenue'], 0, ',', '.') }}
+                                            <span class="text-slate-400">/ {{ $row['hasTarget'] ? 'Rp '.number_format($row['targetRevenue'], 0, ',', '.') : '-' }}</span>
+                                        </td>
+                                        <td class="py-3 pl-4 text-right font-semibold text-slate-700">
+                                            {{ $row['hasTarget'] ? number_format($row['unitProgress'] ?? 0, 1, ',', '.').'%' : 'Belum diatur' }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            @else
+                <div class="mt-6 rounded-lg bg-slate-50 px-4 py-6 text-center">
+                    <p class="text-sm font-medium text-slate-700">Target cabang belum diatur</p>
+                    <p class="mt-1 text-sm text-slate-500">Target bulan ini akan tampil setelah dibuat.</p>
+                </div>
+            @endif
         </section>
 
         <section class="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
-            <h2 class="font-bold">Status Inventori</h2>
-            <p class="mt-1 text-xs text-slate-400">Distribusi unit saat ini</p>
-            <div class="mx-auto mt-8 grid h-36 w-36 place-items-center rounded-full bg-[conic-gradient(#f97316_0_72%,#22c55e_72%_88%,#94a3b8_88%_100%)]">
-                <div class="grid h-24 w-24 place-items-center rounded-full bg-white text-center">
-                    <div><span class="block text-2xl font-bold">{{ $motorcycles }}</span><span class="text-xs text-slate-400">Unit</span></div>
-                </div>
-            </div>
-            <div class="mt-8 space-y-3 text-sm">
-                <div class="flex items-center justify-between"><span class="flex items-center gap-2"><i class="h-2.5 w-2.5 rounded-full bg-orange-500"></i>Tersedia</span><strong>{{ $availableMotorcycles }}</strong></div>
-                <div class="flex items-center justify-between"><span class="flex items-center gap-2"><i class="h-2.5 w-2.5 rounded-full bg-emerald-500"></i>Terjual</span><strong>0</strong></div>
-                <div class="flex items-center justify-between"><span class="flex items-center gap-2"><i class="h-2.5 w-2.5 rounded-full bg-slate-400"></i>Status lain</span><strong>{{ max($motorcycles - $availableMotorcycles, 0) }}</strong></div>
+            <h2 class="font-bold text-slate-900">Status inventori</h2>
+            <p class="mt-1 text-sm text-slate-500">Distribusi stok aktif saat ini</p>
+            @php($stockTotal = max($inventorySummary['total'], 1))
+            <div class="mt-6 space-y-4">
+                @foreach ([
+                    ['label' => 'Tersedia', 'count' => $inventorySummary['available'], 'color' => 'bg-emerald-500'],
+                    ['label' => 'Dipesan', 'count' => $inventorySummary['reserved'], 'color' => 'bg-orange-500'],
+                    ['label' => 'Dalam perjalanan', 'count' => $inventorySummary['transit'], 'color' => 'bg-blue-500'],
+                ] as $status)
+                    <div>
+                        <div class="mb-1.5 flex justify-between text-sm">
+                            <span class="text-slate-600">{{ $status['label'] }}</span>
+                            <strong class="text-slate-900">{{ number_format($status['count']) }}</strong>
+                        </div>
+                        <div class="h-2 overflow-hidden rounded-full bg-slate-100">
+                            <div class="h-full rounded-full {{ $status['color'] }}" style="width: {{ min($status['count'] / $stockTotal * 100, 100) }}%"></div>
+                        </div>
+                    </div>
+                @endforeach
             </div>
         </section>
     </div>
 
     <section class="mt-6 overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm">
-        <div class="flex items-center justify-between border-b border-slate-100 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
             <div>
-                <h2 class="font-bold">Unit Terbaru</h2>
-                <p class="mt-1 text-xs text-slate-400">Pencatatan inventori terbaru</p>
+                <h2 class="font-bold text-slate-900">FIFO - stok terlama</h2>
+                <p class="mt-1 text-sm text-slate-500">Lima unit tersedia atau dipesan dengan tanggal kedatangan paling lama</p>
             </div>
             @if (auth()->user()->hasPermission('inventory.manage'))
-                <a href="{{ route('motorcycles.index') }}" class="text-sm font-semibold text-orange-500">Lihat semua</a>
+                <a href="{{ route('motorcycle-fifo') }}" class="text-sm font-semibold text-orange-600 hover:text-orange-700">Lihat FIFO</a>
             @endif
         </div>
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
+            <table class="w-full min-w-[680px] text-left text-sm">
                 <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
-                    <tr><th class="px-5 py-3 font-semibold">Kode Unit</th><th class="px-5 py-3 font-semibold">Motor</th><th class="px-5 py-3 font-semibold">Lokasi</th><th class="px-5 py-3 font-semibold">Kondisi</th><th class="px-5 py-3 font-semibold">Status</th></tr>
+                    <tr>
+                        <th class="px-5 py-3 font-semibold">Kode unit</th>
+                        <th class="px-5 py-3 font-semibold">Motor</th>
+                        <th class="px-5 py-3 font-semibold">Cabang / lokasi</th>
+                        <th class="px-5 py-3 font-semibold">Tanggal datang</th>
+                        <th class="px-5 py-3 font-semibold">Status</th>
+                    </tr>
                 </thead>
                 <tbody>
-                    @forelse ($recentMotorcycles as $motorcycle)
+                    @forelse ($fifoMotorcycles as $motorcycle)
                         <tr class="border-t border-slate-100">
+                            <td class="px-5 py-4 font-semibold text-slate-900">{{ $motorcycle->stock_code }}</td>
+                            <td class="px-5 py-4 text-slate-700">{{ $motorcycle->motorcycleModel->brand->name }} {{ $motorcycle->motorcycleModel->name }}</td>
+                            <td class="px-5 py-4 text-slate-500">{{ $motorcycle->location?->branch?->name ?? '-' }} / {{ $motorcycle->location?->name ?? '-' }}</td>
+                            <td class="px-5 py-4 text-slate-600">{{ $motorcycle->arrival_date?->format('d/m/Y') ?? '-' }}</td>
                             <td class="px-5 py-4">
-                                @if (auth()->user()->hasPermission('inventory.manage'))
-                                    <a class="font-semibold text-orange-600" href="{{ route('motorcycles.show', $motorcycle) }}">{{ $motorcycle->stock_code }}</a>
-                                @else
-                                    <span class="font-semibold">{{ $motorcycle->stock_code }}</span>
-                                @endif
+                                <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $motorcycle->stock_status === 'reserved' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700' }}">
+                                    {{ $motorcycle->stock_status === 'reserved' ? 'Dipesan' : 'Tersedia' }}
+                                </span>
                             </td>
-                            <td class="px-5 py-4">{{ $motorcycle->motorcycleModel->brand->name }} {{ $motorcycle->motorcycleModel->name }}</td>
-                            <td class="px-5 py-4 text-slate-500">{{ $motorcycle->location?->name ?? '-' }}</td>
-                            <td class="px-5 py-4 capitalize">{{ $motorcycle->condition }}</td>
-                            <td class="px-5 py-4"><span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-600">{{ $motorcycle->stock_status }}</span></td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="px-5 py-10 text-center text-slate-400">Belum ada unit motor.</td></tr>
+                        <tr><td colspan="5" class="px-5 py-10 text-center text-slate-500">Tidak ada stok tersedia atau dipesan untuk filter ini.</td></tr>
                     @endforelse
                 </tbody>
             </table>

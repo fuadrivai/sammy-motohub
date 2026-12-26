@@ -56,6 +56,73 @@
         </div>
     </div>
 
+    @if ($motorcycle->acquisitions->isNotEmpty())
+        <section class="mt-6 rounded-xl bg-white p-5 shadow-sm">
+            <h2 class="text-lg font-semibold">Riwayat Akuisisi</h2>
+            <div class="mt-4 divide-y divide-slate-100">
+                @foreach ($motorcycle->acquisitions as $acquisition)
+                    <div class="flex flex-wrap items-start justify-between gap-3 py-4 first:pt-0 last:pb-0">
+                        <div>
+                            <p class="font-semibold">{{ ucfirst($acquisition->acquisition_type) }} · {{ $acquisition->acquired_at->format('d M Y') }}</p>
+                            <p class="mt-1 text-sm text-slate-500">
+                                {{ $acquisition->location?->branch?->name ?? '-' }} · {{ $acquisition->location?->name ?? 'Lokasi tidak tersedia' }}
+                                @if ($acquisition->seller_name)
+                                    · Penjual: {{ $acquisition->seller_name }}
+                                @endif
+                            </p>
+                            @if ($acquisition->notes)
+                                <p class="mt-1 text-sm text-slate-600">{{ $acquisition->notes }}</p>
+                            @endif
+                        </div>
+                        <div class="text-right">
+                            <p class="font-semibold">{{ $acquisition->purchase_cost !== null ? 'Rp '.number_format((float) $acquisition->purchase_cost, 0, ',', '.') : '-' }}</p>
+                            <p class="mt-1 text-xs capitalize text-slate-500">{{ $acquisition->condition }}</p>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
+    @if ($motorcycle->stnk_path || $motorcycle->bpkb_path)
+        <section class="mt-6 rounded-xl bg-white p-5 shadow-sm">
+            <h2 class="text-lg font-semibold">Dokumen Kendaraan</h2>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                @foreach ([
+                    ['type' => 'stnk', 'label' => 'STNK', 'path' => $motorcycle->stnk_path],
+                    ['type' => 'bpkb', 'label' => 'BPKB', 'path' => $motorcycle->bpkb_path],
+                ] as $document)
+                    @if ($document['path'])
+                        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-4">
+                            <span class="font-semibold">{{ $document['label'] }}</span>
+                            <div class="flex items-center gap-2">
+                                <a
+                                    class="rounded-lg border border-orange-200 px-3 py-2 text-xs font-semibold text-orange-600 hover:bg-orange-50"
+                                    href="{{ route('motorcycles.documents.preview', [$motorcycle, $document['type']]) }}"
+                                    target="_blank"
+                                    rel="noopener"
+                                >
+                                    Preview
+                                </a>
+                                <form
+                                    method="POST"
+                                    action="{{ route('motorcycles.documents.destroy', [$motorcycle, $document['type']]) }}"
+                                    onsubmit="return confirm('Yakin ingin menghapus dokumen {{ $document['label'] }}?')"
+                                >
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50" type="submit">
+                                        Hapus
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    @endif
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     <div class="mt-6 rounded-xl bg-white p-6 shadow-sm">
             <h2 class="text-lg font-semibold">Histori Pergerakan</h2>
             <div class="mt-4 space-y-3">

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Branch;
 use App\Models\Brand;
 use App\Models\Customer;
+use App\Models\GoodsReceipt;
 use App\Models\Location;
 use App\Models\Motorcycle;
 use App\Models\MotorcycleModel;
@@ -25,6 +26,60 @@ use Tests\TestCase;
 class SalesModuleFeatureTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_posting_a_purchase_receipt_records_a_purchase_acquisition_for_each_unit(): void
+    {
+        $fixture = $this->createSalesOrderFixture(branchSuffix: 'ACQUIRE');
+        $supplier = Supplier::create([
+            'code' => 'SUP-ACQUIRE',
+            'name' => 'Supplier Acquisition',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($fixture['admin'])
+            ->post(route('purchasing.store'), [
+                'supplier_id' => $supplier->id,
+                'branch_id' => $fixture['branch']->id,
+                'order_date' => today()->toDateString(),
+                'tax' => 0,
+                'items' => [[
+                    'motorcycle_model_id' => $fixture['motorcycle']->motorcycle_model_id,
+                    'motorcycle_variant_id' => null,
+                    'quantity' => 1,
+                    'unit_price' => 12000000,
+                ]],
+            ])
+            ->assertRedirect();
+
+        $purchaseOrder = PurchaseOrder::where('branch_id', $fixture['branch']->id)->firstOrFail();
+        $purchaseOrderItem = $purchaseOrder->items()->firstOrFail();
+        $this->actingAs($fixture['admin'])
+            ->post(route('purchasing.receipt.store', $purchaseOrder), [
+                'location_id' => $fixture['location']->id,
+                'receipt_date' => today()->toDateString(),
+                'units' => [[
+                    'purchase_order_item_id' => $purchaseOrderItem->id,
+                    'stock_code' => 'ACQUIRE-UNIT-01',
+                    'engine_number' => 'ACQUIRE-ENGINE-01',
+                    'chassis_number' => 'ACQUIRE-CHASSIS-01',
+                ]],
+            ])
+            ->assertRedirect();
+
+        $receipt = GoodsReceipt::where('purchase_order_id', $purchaseOrder->id)->firstOrFail();
+        $this->actingAs($fixture['admin'])
+            ->post(route('purchasing.receipt.post', $receipt))
+            ->assertRedirect();
+
+        $motorcycle = Motorcycle::where('stock_code', 'ACQUIRE-UNIT-01')->firstOrFail();
+        $this->assertDatabaseHas('motorcycle_acquisitions', [
+            'motorcycle_id' => $motorcycle->id,
+            'acquisition_type' => 'purchase',
+            'purchase_cost' => 12000000,
+            'condition' => 'new',
+            'location_id' => $fixture['location']->id,
+        ]);
+    }
 
     public function test_superadmin_can_create_branch_sales_account_and_sales_users_cannot_access_inventory_management(): void
     {

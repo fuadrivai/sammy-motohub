@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
+#[Hidden(['stnk_path', 'bpkb_path'])]
 class Motorcycle extends Model
 {
     protected $fillable = [
@@ -55,13 +58,25 @@ class Motorcycle extends Model
         return $this->belongsTo(Location::class, 'current_location_id');
     }
 
-    public function movements()
+    public function movements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
     }
 
-    public function images()
+    public function images(): HasMany
     {
         return $this->hasMany(MotorcycleImage::class)->orderBy('sort_order');
+    }
+
+    public function acquisitions(): HasMany
+    {
+        return $this->hasMany(MotorcycleAcquisition::class)
+            ->latest('acquired_at')
+            ->latest('id');
+    }
+
+    public function salesOrders(): HasMany
+    {
+        return $this->hasMany(SalesOrder::class);
     }
 }

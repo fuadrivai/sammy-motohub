@@ -5,7 +5,10 @@
 @section('content')
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div><p class="text-sm text-slate-500">Unit fisik dan lokasi aktif</p><h1 class="mt-1 text-2xl font-bold">Inventori Motor</h1></div>
-        <a href="{{ route('motorcycles.create') }}" class="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">+ Tambah Unit</a>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('motorcycle-buybacks.create') }}" class="rounded-lg border border-orange-200 px-4 py-2.5 text-sm font-semibold text-orange-600">Motor Masuk Kembali</a>
+            <a href="{{ route('motorcycles.create') }}" class="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">+ Tambah Unit</a>
+        </div>
     </div>
 
     <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
