@@ -76,16 +76,33 @@
         <section class="mt-5 overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm">
         <div class="border-b border-slate-100 p-5">
             <h2 class="font-bold text-slate-900">Target dan alokasi per cabang</h2>
-            <p class="mt-1 text-sm text-slate-500">Alokasi sales tidak diubah otomatis jika target cabang berubah; selisih ditandai agar cabang dapat menyesuaikannya.</p>
+            <p class="mt-1 text-sm text-slate-500">Alokasi sales tidak berubah otomatis saat target cabang diperbarui. Periksa sisa dan status untuk mengetahui apakah pembagian target perlu disesuaikan.</p>
+            <div class="mt-4 rounded-lg bg-orange-50 p-4 text-sm text-slate-700">
+                <p class="font-semibold text-slate-900">Cara membaca alokasi</p>
+                <ul class="mt-2 space-y-1.5">
+                    <li><strong>Target cabang</strong> adalah batas total unit dan omzet yang ditetapkan untuk satu cabang.</li>
+                    <li><strong>Total target sales</strong> adalah hasil penjumlahan target semua sales di cabang itu untuk periode yang dipilih.</li>
+                    <li><strong>Sisa = Target cabang − Total target sales.</strong> Sisa positif berarti masih bisa dibagikan; sisa nol berarti pas habis.</li>
+                    <li><strong>Status “Sesuai target”</strong> berarti sisa unit dan omzet tidak negatif. Jika salah satunya negatif, alokasi sales perlu dikurangi.</li>
+                </ul>
+                <div class="mt-3 rounded-md bg-white p-3">
+                    <p class="font-semibold text-slate-900">Contoh dari data simulasi Bumi Indah</p>
+                    <p class="mt-1">Unit: target cabang <strong>36</strong> − target semua sales <strong>30</strong> = <strong>sisa 6 unit</strong>.</p>
+                    <p class="mt-1">Omzet: <strong>Rp 293.300.000</strong> − <strong>Rp 272.300.000</strong> = <strong>sisa Rp 21.000.000</strong>.</p>
+                    <p class="mt-1 text-slate-600">Artinya, cabang masih bisa membagikan target 6 unit dan Rp 21.000.000 kepada sales. Angka ini adalah target yang dibagikan, bukan penjualan yang sudah terjadi.</p>
+                </div>
+            </div>
         </div>
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
+            <table class="w-full min-w-[980px] text-left text-sm">
                 <thead class="bg-slate-50 text-xs uppercase text-slate-400">
                     <tr>
                         <th class="p-4">Cabang</th>
-                        <th class="p-4">Target unit / Dialokasikan</th>
+                        <th class="p-4">Target cabang (unit)</th>
+                        <th class="p-4">Total target sales (unit)</th>
                         <th class="p-4">Sisa unit</th>
-                        <th class="p-4">Target omzet / Dialokasikan</th>
+                        <th class="p-4">Target cabang (omzet)</th>
+                        <th class="p-4">Total target sales (omzet)</th>
                         <th class="p-4">Sisa omzet</th>
                         <th class="p-4">Status</th>
                     </tr>
@@ -94,12 +111,11 @@
                     @forelse ($branchSummary as $row)
                         <tr class="border-t border-slate-100">
                             <td class="p-4 font-semibold">{{ $row['branch']->name }}</td>
-                            <td class="p-4">{{ $row['target'] ? number_format($row['target']->target_units) : '-' }} / {{ number_format($row['allocatedUnits']) }}</td>
+                            <td class="p-4">{{ $row['target'] ? number_format($row['target']->target_units) : '-' }}</td>
+                            <td class="p-4">{{ number_format($row['allocatedUnits']) }}</td>
                             <td class="p-4">{{ $row['target'] ? number_format($row['remainingUnits']) : '-' }}</td>
-                            <td class="p-4">
-                                {{ $row['target'] ? 'Rp '.number_format((float) $row['target']->target_revenue, 0, ',', '.') : '-' }}
-                                / Rp {{ number_format($row['allocatedRevenue'], 0, ',', '.') }}
-                            </td>
+                            <td class="p-4">{{ $row['target'] ? 'Rp '.number_format((float) $row['target']->target_revenue, 0, ',', '.') : '-' }}</td>
+                            <td class="p-4">Rp {{ number_format($row['allocatedRevenue'], 0, ',', '.') }}</td>
                             <td class="p-4">{{ $row['target'] ? 'Rp '.number_format($row['remainingRevenue'], 0, ',', '.') : '-' }}</td>
                             <td class="p-4">
                                 @if (! $row['target'])
@@ -112,7 +128,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="p-10 text-center text-slate-400">Tidak ada cabang pada cakupan ini.</td></tr>
+                        <tr><td colspan="8" class="p-10 text-center text-slate-400">Tidak ada cabang pada cakupan ini.</td></tr>
                     @endforelse
                 </tbody>
             </table>

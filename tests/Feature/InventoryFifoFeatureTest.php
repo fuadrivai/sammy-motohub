@@ -24,7 +24,8 @@ class InventoryFifoFeatureTest extends TestCase
         $location = $this->createLocation($branch, 'FIFO-SHOW');
         $model = $this->createMotorcycleModel('FIFO-LIST');
 
-        $this->createMotorcycle($model, $location, 'FIFO-OLDEST', '2024-01-10');
+        $oldestMotorcycle = $this->createMotorcycle($model, $location, 'FIFO-OLDEST', '2024-01-10');
+        $oldestMotorcycle->update(['production_year' => 2019]);
         $this->createMotorcycle($model, $location, 'FIFO-RECENT', '2024-11-15', 'reserved');
         $this->createMotorcycle($model, $location, 'FIFO-NODATE', null);
         $this->createMotorcycle($model, $location, 'FIFO-SOLD', '2023-01-01', 'sold');
@@ -33,6 +34,7 @@ class InventoryFifoFeatureTest extends TestCase
             ->get(route('motorcycle-fifo'))
             ->assertOk()
             ->assertSeeInOrder(['FIFO-OLDEST', 'FIFO-RECENT', 'FIFO-NODATE'])
+            ->assertSee('2019')
             ->assertSee('366 hari')
             ->assertSee('56 hari')
             ->assertDontSee('FIFO-SOLD');

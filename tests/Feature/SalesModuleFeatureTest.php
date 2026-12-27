@@ -315,6 +315,14 @@ class SalesModuleFeatureTest extends TestCase
         $this->actingAs($branchAdmin)
             ->get(route('sales-performance.index', ['period' => $period]))
             ->assertOk()
+            ->assertSee('Cara membaca alokasi')
+            ->assertSee('Total target sales (unit)')
+            ->assertSee('Total target sales (omzet)')
+            ->assertSee('target cabang')
+            ->assertSee('Rp 293.300.000')
+            ->assertSee('Rp 272.300.000')
+            ->assertSee('sisa Rp 21.000.000')
+            ->assertSee('Angka ini adalah target yang dibagikan, bukan penjualan yang sudah terjadi.')
             ->assertViewHas('branchSummary', function ($branchSummary): bool {
                 $row = $branchSummary->first();
 

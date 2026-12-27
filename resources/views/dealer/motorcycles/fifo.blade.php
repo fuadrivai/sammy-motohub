@@ -105,7 +105,7 @@
                     @forelse ($motorcycles as $motorcycle)
                         <tr class="border-t border-slate-100">
                             <td class="p-4">
-                                <p class="font-semibold text-slate-800">{{ $motorcycle->motorcycleModel->brand->name }} {{ $motorcycle->motorcycleModel->name }} {{ $motorcycle->motorcycleVariant?->name }}</p>
+                                <p class="font-semibold text-slate-800">{{ $motorcycle->motorcycleModel->brand->name }} {{ $motorcycle->motorcycleModel->name }} {{ $motorcycle->motorcycleVariant?->name }} {{ $motorcycle->production_year ?: 'Tahun tidak tercatat' }}</p>
                                 <p class="mt-1 text-xs text-slate-500">Kode unit: {{ $motorcycle->stock_code }}</p>
                                 <p class="text-xs text-slate-500">No. rangka: {{ $motorcycle->chassis_number }}</p>
                             </td>
